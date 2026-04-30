@@ -1,0 +1,43 @@
+export const tokens = {
+  colors: {
+    primary: "#1DB954",
+    primaryDark: "#14943E",
+    secondary: "#0A2540",
+    accent: "#FF6B35",
+    success: "#1DB954",
+    warning: "#FF9500",
+    error: "#FF3B30",
+    bg: "#F0F4F0",
+    surface: "#FFFFFF",
+    surface2: "#F7FAF7",
+    surface3: "#EDF2ED",
+    border: "#DDE8DD",
+    text: "#0A2540",
+    text2: "#4A5568",
+    text3: "#8FA0A0",
+    textInv: "#FFFFFF",
+  },
+  radius: {
+    sm: 8,
+    md: 14,
+    lg: 22,
+    xl: 30,
+    full: 999,
+  },
+  shadow: {
+    sm: {
+      shadowColor: "#0A2540",
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 1,
+    },
+    md: {
+      shadowColor: "#0A2540",
+      shadowOpacity: 0.12,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
+    },
+  },
+};

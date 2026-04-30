@@ -1,0 +1,34 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { tokens } from "@/theme/tokens";
+
+export function SegmentedControl({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <View style={styles.wrap}>
+      {options.map((option) => {
+        const active = option === value;
+        return (
+          <Pressable key={option} onPress={() => onChange(option)} style={[styles.button, active && styles.buttonActive]}>
+            <Text style={[styles.label, active && styles.labelActive]}>{option}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flexDirection: "row", backgroundColor: tokens.colors.surface3, borderRadius: tokens.radius.full, padding: 4, gap: 4 },
+  button: { flex: 1, paddingVertical: 10, alignItems: "center", borderRadius: tokens.radius.full },
+  buttonActive: { backgroundColor: tokens.colors.surface, ...tokens.shadow.sm },
+  label: { color: tokens.colors.text2, fontWeight: "700" },
+  labelActive: { color: tokens.colors.primary },
+});
