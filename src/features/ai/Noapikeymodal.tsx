@@ -13,7 +13,7 @@ import { useAppTheme } from "@/theme/ThemeProvider";
 import { FONTS } from "@/theme/tokens";
 
 type Props = {
-  visible: boolean;
+  visible: boolean | undefined;
   onClose: () => void;
 };
 
