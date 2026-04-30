@@ -8,6 +8,9 @@ export type ItemRecord = {
   quantity: string | null;
   unit: string | null;
   category_id: string | null;
+  category_label?: string | null;
+  category_icon?: string | null;
+  category_color?: string | null;
   checked: number;
   profile_id: string | null;
   created_at: string;
@@ -17,7 +20,13 @@ export type ItemRecord = {
 export async function getItemsByList(listId: string) {
   const db = await getDb();
   return db.getAllAsync<ItemRecord>(
-    "SELECT * FROM items WHERE list_id = ? ORDER BY checked ASC, created_at DESC",
+    `SELECT 
+      i.id, i.list_id, i.name, i.quantity, i.unit, i.category_id, i.checked, i.profile_id, i.created_at, i.updated_at,
+      c.label as category_label, c.icon as category_icon, c.color as category_color
+    FROM items i
+    LEFT JOIN categories c ON i.category_id = c.id
+    WHERE i.list_id = ?
+    ORDER BY i.checked ASC, i.created_at DESC`,
     [listId],
   );
 }

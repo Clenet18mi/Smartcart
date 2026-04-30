@@ -1,3 +1,21 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  SmartCart – Design Tokens
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Centralized font-family names (loaded in app/_layout.tsx). */
+export const FONTS = {
+  /** Syne ExtraBold 800 – screen titles, big numbers, modal titles. */
+  displayBold: "Syne_800ExtraBold",
+  /** Syne Bold 700 – section headings, tab labels. */
+  displaySemi: "Syne_700Bold",
+  /** DM Sans Regular 400 – body text, descriptions, meta. */
+  body: "DMSans_400Regular",
+  /** DM Sans Medium 500 – buttons, labels, toast messages. */
+  bodyMedium: "DMSans_500Medium",
+  /** DM Sans Bold 700 – item names, strong labels. */
+  bodySemi: "DMSans_700Bold",
+} as const;
+
 export const lightColors = {
   primary: "#1DB954",
   primaryDark: "#14943E",
@@ -47,18 +65,18 @@ export const tokens = {
   },
   shadow: {
     sm: {
-      shadowColor: "#0A2540",
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 1 },
-      elevation: 1,
+      shadowColor: "#000000",
+      shadowOpacity: 0.07,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 2,
     },
     md: {
-      shadowColor: "#0A2540",
-      shadowOpacity: 0.12,
+      shadowColor: "#000000",
+      shadowOpacity: 0.13,
       shadowRadius: 16,
       shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
+      elevation: 4,
     },
   },
 };

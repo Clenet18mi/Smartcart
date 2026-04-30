@@ -17,6 +17,7 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { getFallbackActiveListId, setActiveListId } from "@/db/repositories/activeListRepository";
 import { deleteItem, updateItem, clearCheckedItems } from "@/db/repositories/itemsCrud";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { FONTS } from "@/theme/tokens";
 
 import { useItems } from "./useItems";
 import { useLists } from "./useLists";
@@ -203,9 +204,18 @@ export default function ListsScreen() {
                     {item.checked ? <Text style={styles.checkmark}>✓</Text> : null}
                   </View>
                   <View style={styles.itemText}>
-                    <Text style={[styles.itemName, item.checked && styles.itemNameChecked]}>
-                      {item.name}
-                    </Text>
+                    <View style={styles.itemHeader}>
+                      <Text style={[styles.itemName, item.checked && styles.itemNameChecked]}>
+                        {item.name}
+                      </Text>
+                      {item.category_label && (
+                        <View style={[styles.badge, { backgroundColor: item.category_color || "#DDD" }]}>
+                          <Text style={styles.badgeText}>
+                            {item.category_icon} {item.category_label}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
                     {(item.quantity || item.unit) ? (
                       <Text style={styles.itemMeta}>
                         {item.quantity ?? ""} {item.unit ?? ""}
@@ -410,8 +420,8 @@ function makeStyles(
     page: { flex: 1, backgroundColor: colors.bg },
     content: { padding: 16, gap: 16, paddingBottom: 110 },
     summary: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    count: { fontSize: 40, fontWeight: "800", color: colors.text },
-    countLabel: { color: colors.text2, marginTop: 2, fontSize: 13 },
+    count: { fontSize: 40, fontWeight: "800", color: colors.text, fontFamily: FONTS.displayBold },
+    countLabel: { color: colors.text2, marginTop: 2, fontSize: 13, fontFamily: FONTS.body },
     summaryActions: { flexDirection: "row", gap: 8 },
     smallBtn: {
       backgroundColor: colors.surface3,
@@ -419,7 +429,7 @@ function makeStyles(
       paddingVertical: 8,
       borderRadius: radius.full,
     },
-    smallBtnText: { color: colors.text, fontWeight: "700", fontSize: 13 },
+    smallBtnText: { color: colors.text, fontWeight: "700", fontSize: 13, fontFamily: FONTS.bodySemi },
     itemRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -440,20 +450,28 @@ function makeStyles(
       backgroundColor: colors.surface2,
     },
     checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
-    checkmark: { color: "#fff", fontSize: 12, fontWeight: "800" },
+    checkmark: { color: "#fff", fontSize: 12, fontWeight: "800", fontFamily: FONTS.displayBold },
     itemText: { flex: 1 },
-    itemName: { color: colors.text, fontWeight: "700", fontSize: 15 },
+    itemHeader: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+    itemName: { color: colors.text, fontWeight: "700", fontSize: 15, fontFamily: FONTS.bodySemi },
     itemNameChecked: { textDecorationLine: "line-through", color: colors.text2 },
-    itemMeta: { color: colors.text2, fontSize: 12, marginTop: 3 },
+    itemMeta: { color: colors.text2, fontSize: 12, marginTop: 3, fontFamily: FONTS.body },
+    badge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+      justifyContent: "center",
+    },
+    badgeText: { color: "#fff", fontSize: 11, fontWeight: "600", fontFamily: FONTS.bodyMedium },
     moreBtn: { paddingHorizontal: 8, paddingVertical: 4 },
-    moreBtnText: { color: colors.text3, fontWeight: "700", fontSize: 11, letterSpacing: 1 },
+    moreBtnText: { color: colors.text3, fontWeight: "700", fontSize: 11, letterSpacing: 1, fontFamily: FONTS.bodySemi },
     addListBtn: {
       borderRadius: radius.full,
       backgroundColor: colors.surface3,
       paddingVertical: 12,
       alignItems: "center",
     },
-    addListText: { color: colors.text2, fontWeight: "700" },
+    addListText: { color: colors.text2, fontWeight: "700", fontFamily: FONTS.bodySemi },
     fab: {
       position: "absolute",
       right: 20,
@@ -466,7 +484,7 @@ function makeStyles(
       justifyContent: "center",
       ...shadow.md,
     },
-    fabText: { color: "#fff", fontSize: 30, lineHeight: 30, fontWeight: "800" },
+    fabText: { color: "#fff", fontSize: 30, lineHeight: 30, fontWeight: "800", fontFamily: FONTS.displayBold },
     modalBackdrop: {
       flex: 1,
       backgroundColor: "rgba(10,37,64,0.4)",
@@ -482,8 +500,8 @@ function makeStyles(
       gap: 12,
       ...shadow.md,
     },
-    modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
-    modalDesc: { color: colors.text2, lineHeight: 20 },
+    modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text, fontFamily: FONTS.displayBold },
+    modalDesc: { color: colors.text2, lineHeight: 20, fontFamily: FONTS.body },
     modalInput: {
       minHeight: 48,
       borderRadius: radius.md,
@@ -493,6 +511,7 @@ function makeStyles(
       paddingHorizontal: 14,
       color: colors.text,
       fontSize: 15,
+      fontFamily: FONTS.body,
     },
     modalRow: { flexDirection: "row", gap: 10 },
     modalHalf: { flex: 1 },
@@ -504,7 +523,7 @@ function makeStyles(
       backgroundColor: colors.surface3,
       alignItems: "center",
     },
-    modalSecondaryText: { color: colors.text, fontWeight: "800" },
+    modalSecondaryText: { color: colors.text, fontWeight: "800", fontFamily: FONTS.displaySemi },
     modalPrimary: {
       flex: 1,
       paddingVertical: 13,
@@ -519,7 +538,7 @@ function makeStyles(
       backgroundColor: colors.error,
       alignItems: "center",
     },
-    modalPrimaryText: { color: "#fff", fontWeight: "800" },
+    modalPrimaryText: { color: "#fff", fontWeight: "800", fontFamily: FONTS.displaySemi },
     contextCard: {
       width: "90%",
       backgroundColor: colors.surface,
@@ -534,9 +553,10 @@ function makeStyles(
       fontSize: 15,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
+      fontFamily: FONTS.displaySemi,
     },
     contextItem: { paddingVertical: 16, paddingHorizontal: 16 },
-    contextItemText: { color: colors.text, fontWeight: "700", fontSize: 15 },
+    contextItemText: { color: colors.text, fontWeight: "700", fontSize: 15, fontFamily: FONTS.bodySemi },
     contextDivider: { height: 1, backgroundColor: colors.border },
   });
 }
