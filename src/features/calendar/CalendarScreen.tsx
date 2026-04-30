@@ -1,59 +1,128 @@
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Calendar } from "react-native-calendars";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addIngredientToList } from "@/db/repositories/itemsCrud";
-import { createMealPlan } from "@/db/repositories/mealPlansCrud";
+import { createMealPlan, deleteMealPlan } from "@/db/repositories/mealPlansCrud";
 import { getMealPlansByDateRange } from "@/db/repositories/mealPlansRepository";
 import { getIngredientsByRecipeIds } from "@/db/repositories/recipeIngredientsRepository";
 import { getFallbackActiveListId } from "@/db/repositories/activeListRepository";
-import { tokens } from "@/theme/tokens";
+import { useAppTheme } from "@/theme/ThemeProvider";
+import { useRecipes } from "@/features/recipes/useRecipes";
 
 import { useMealPlans } from "./useMealPlans";
 
 export default function CalendarScreen() {
+  const theme = useAppTheme();
+  const { colors, radius, shadow } = theme;
   const { showToast } = useFeedback();
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
+  const { recipes } = useRecipes();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [selectedDate, setSelectedDate] = useState(today);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [showWeekModal, setShowWeekModal] = useState(false);
+  const [showRecipePicker, setShowRecipePicker] = useState(false);
   const [mealType, setMealType] = useState<"midi" | "soir">("midi");
   const [note, setNote] = useState("");
-  const { mealPlans } = useMealPlans(selectedDate.slice(0, 7));
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
+  const [weekIngredients, setWeekIngredients] = useState<
+    { name: string; quantity: string | null; unit: string | null }[]
+  >([]);
+
+  const { mealPlans, refresh } = useMealPlans(selectedDate.slice(0, 7));
 
   const markedDates = useMemo(() => {
-    const result: Record<string, { marked: boolean; selected?: boolean; selectedColor?: string }> = {};
+    const result: Record<string, { marked: boolean; selected?: boolean; selectedColor?: string; dotColor?: string }> = {};
     for (const plan of mealPlans) {
-      result[plan.date] = { marked: true };
+      result[plan.date] = { marked: true, dotColor: colors.primary };
     }
-    result[selectedDate] = { marked: true, selected: true, selectedColor: tokens.colors.primary };
+    result[selectedDate] = {
+      ...(result[selectedDate] ?? {}),
+      marked: true,
+      selected: true,
+      selectedColor: colors.primary,
+    };
     return result;
-  }, [mealPlans, selectedDate]);
+  }, [mealPlans, selectedDate, colors.primary]);
+
+  const dayPlans = useMemo(
+    () => mealPlans.filter((p) => p.date === selectedDate),
+    [mealPlans, selectedDate],
+  );
+
+  const selectedRecipeName = useMemo(
+    () => recipes.find((r) => r.id === selectedRecipeId)?.name ?? null,
+    [recipes, selectedRecipeId],
+  );
 
   async function savePlan() {
-    await createMealPlan({ date: selectedDate, mealType, note: note.trim() || null });
+    await createMealPlan({
+      date: selectedDate,
+      mealType,
+      recipeId: selectedRecipeId,
+      note: note.trim() || null,
+    });
     setNote("");
+    setSelectedRecipeId(null);
     setShowPlanModal(false);
+    await refresh();
     showToast("Repas planifié", "success");
   }
 
-  async function generateWeeklyList() {
+  async function handleDeletePlan(planId: string) {
+    await deleteMealPlan(planId);
+    await refresh();
+    showToast("Repas supprimé", "info");
+  }
+
+  async function prepareWeekList() {
+    const endDate = new Date(selectedDate);
+    endDate.setDate(endDate.getDate() + 6);
+    const plans = await getMealPlansByDateRange(selectedDate, endDate.toISOString().slice(0, 10));
+    const recipeIds = plans
+      .map((p) => p.recipe_id)
+      .filter((v): v is string => Boolean(v));
+    const ingredients = await getIngredientsByRecipeIds(recipeIds);
+    setWeekIngredients(ingredients);
+    setShowWeekModal(true);
+  }
+
+  async function createWeekList() {
     const activeListId = await getFallbackActiveListId();
     if (!activeListId) {
       showToast("Aucune liste active trouvée", "warning");
       return;
     }
-    const endDate = new Date(selectedDate);
-    endDate.setDate(endDate.getDate() + 6);
-    const plans = await getMealPlansByDateRange(selectedDate, endDate.toISOString().slice(0, 10));
-    const recipeIds = plans.map((plan) => plan.recipe_id).filter((value): value is string => Boolean(value));
-    const ingredients = await getIngredientsByRecipeIds(recipeIds);
-    for (const ingredient of ingredients) {
-      await addIngredientToList({ listId: activeListId, name: ingredient.name, quantity: ingredient.quantity ?? undefined, unit: ingredient.unit ?? undefined });
+    for (const ingredient of weekIngredients) {
+      await addIngredientToList({
+        listId: activeListId,
+        name: ingredient.name,
+        quantity: ingredient.quantity ?? undefined,
+        unit: ingredient.unit ?? undefined,
+      });
     }
-    showToast("Liste de la semaine générée", "success");
+    setShowWeekModal(false);
+    showToast("Liste de la semaine créée", "success");
   }
+
+  const styles = makeStyles(colors, radius, shadow);
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  };
 
   return (
     <View style={styles.page}>
@@ -65,46 +134,183 @@ export default function CalendarScreen() {
             markedDates={markedDates}
             onDayPress={(day: { dateString: string }) => setSelectedDate(day.dateString)}
             theme={{
-              selectedDayBackgroundColor: tokens.colors.primary,
-              todayTextColor: tokens.colors.primary,
-              arrowColor: tokens.colors.primary,
-              textSectionTitleColor: tokens.colors.text2,
+              selectedDayBackgroundColor: colors.primary,
+              todayTextColor: colors.primary,
+              arrowColor: colors.primary,
+              textSectionTitleColor: colors.text2,
+              calendarBackground: colors.surface,
+              dayTextColor: colors.text,
+              monthTextColor: colors.text,
             }}
           />
         </Card>
 
         <Card>
-          <Text style={styles.dayTitle}>{selectedDate}</Text>
-          <View style={styles.slot}>
-            <Text style={styles.slotLabel}>Midi</Text>
-            <Text style={styles.slotValue}>Aucun repas planifié</Text>
+          <View style={styles.dayHeader}>
+            <Text style={styles.dayTitle}>{formatDate(selectedDate)}</Text>
+            <Pressable style={styles.planBtn} onPress={() => setShowPlanModal(true)}>
+              <Text style={styles.planBtnText}>+ Planifier</Text>
+            </Pressable>
           </View>
-          <View style={styles.slot}>
-            <Text style={styles.slotLabel}>Soir</Text>
-            <Text style={styles.slotValue}>Aucun repas planifié</Text>
-          </View>
-          <Pressable style={styles.planBtn} onPress={() => setShowPlanModal(true)}>
-            <Text style={styles.planBtnText}>Planifier un repas</Text>
-          </Pressable>
+
+          {dayPlans.length === 0 ? (
+            <View style={styles.slot}>
+              <Text style={styles.slotEmpty}>Aucun repas planifié ce jour.</Text>
+            </View>
+          ) : (
+            dayPlans.map((plan) => (
+              <View key={plan.id} style={styles.slot}>
+                <View style={styles.slotLeft}>
+                  <Text style={styles.slotLabel}>
+                    {plan.meal_type === "midi" ? "🍱 Midi" : "🌙 Soir"}
+                  </Text>
+                  <Text style={styles.slotValue}>
+                    {plan.recipe_name ?? plan.note ?? "Repas planifié"}
+                  </Text>
+                </View>
+                <Pressable onPress={() => void handleDeletePlan(plan.id)} hitSlop={8}>
+                  <Text style={styles.deleteIcon}>✕</Text>
+                </Pressable>
+              </View>
+            ))
+          )}
         </Card>
 
-        <Pressable style={styles.generateBtn} onPress={generateWeeklyList}>
-          <Text style={styles.generateText}>Générer la liste de la semaine</Text>
+        <Pressable style={styles.generateBtn} onPress={() => void prepareWeekList()}>
+          <Text style={styles.generateText}>📋 Générer la liste de la semaine</Text>
         </Pressable>
       </ScrollView>
 
-      <Modal visible={showPlanModal} transparent animationType="fade" onRequestClose={() => setShowPlanModal(false)}>
+      {/* Modal: Plan Meal */}
+      <Modal
+        visible={showPlanModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPlanModal(false)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Planifier un repas</Text>
+            <Text style={styles.modalDate}>{formatDate(selectedDate)}</Text>
+
             <View style={styles.toggleRow}>
-              <Pressable onPress={() => setMealType("midi")} style={[styles.toggleChip, mealType === "midi" && styles.toggleChipActive]}><Text style={[styles.toggleText, mealType === "midi" && styles.toggleTextActive]}>Midi</Text></Pressable>
-              <Pressable onPress={() => setMealType("soir")} style={[styles.toggleChip, mealType === "soir" && styles.toggleChipActive]}><Text style={[styles.toggleText, mealType === "soir" && styles.toggleTextActive]}>Soir</Text></Pressable>
+              {(["midi", "soir"] as const).map((type) => (
+                <Pressable
+                  key={type}
+                  onPress={() => setMealType(type)}
+                  style={[styles.toggleChip, mealType === type && styles.toggleChipActive]}
+                >
+                  <Text style={[styles.toggleText, mealType === type && styles.toggleTextActive]}>
+                    {type === "midi" ? "🍱 Midi" : "🌙 Soir"}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-            <TextInput value={note} onChangeText={setNote} placeholder="Note" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
+
+            {/* Recipe picker */}
+            <Pressable
+              onPress={() => setShowRecipePicker(true)}
+              style={styles.recipePickerBtn}
+            >
+              <Text style={selectedRecipeName ? styles.recipePickerSelected : styles.recipePickerPlaceholder}>
+                {selectedRecipeName ?? "Choisir une recette (optionnel)"}
+              </Text>
+              <Text style={styles.recipePickerArrow}>›</Text>
+            </Pressable>
+
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder="Note (optionnel)"
+              style={styles.modalInput}
+              placeholderTextColor={colors.text3}
+            />
             <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowPlanModal(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Annuler</Text></Pressable>
-              <Pressable onPress={savePlan} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Enregistrer</Text></Pressable>
+              <Pressable onPress={() => setShowPlanModal(false)} style={styles.modalSecondary}>
+                <Text style={styles.modalSecondaryText}>Annuler</Text>
+              </Pressable>
+              <Pressable onPress={savePlan} style={styles.modalPrimary}>
+                <Text style={styles.modalPrimaryText}>Enregistrer</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal: Recipe Picker */}
+      <Modal
+        visible={showRecipePicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRecipePicker(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: "70%" }]}>
+            <Text style={styles.modalTitle}>Choisir une recette</Text>
+            <ScrollView style={{ maxHeight: 350 }}>
+              <Pressable
+                onPress={() => { setSelectedRecipeId(null); setShowRecipePicker(false); }}
+                style={styles.pickerItem}
+              >
+                <Text style={[styles.pickerItemText, { color: colors.text2 }]}>— Aucune recette —</Text>
+              </Pressable>
+              {recipes.map((recipe) => (
+                <Pressable
+                  key={recipe.id}
+                  onPress={() => { setSelectedRecipeId(recipe.id); setShowRecipePicker(false); }}
+                  style={[styles.pickerItem, selectedRecipeId === recipe.id && styles.pickerItemActive]}
+                >
+                  <Text style={[styles.pickerItemText, selectedRecipeId === recipe.id && { color: colors.primary }]}>
+                    {recipe.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable onPress={() => setShowRecipePicker(false)} style={styles.modalSecondary}>
+              <Text style={styles.modalSecondaryText}>Fermer</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal: Week Ingredients Summary */}
+      <Modal
+        visible={showWeekModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowWeekModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: "75%" }]}>
+            <Text style={styles.modalTitle}>Ingrédients de la semaine</Text>
+            {weekIngredients.length === 0 ? (
+              <Text style={{ color: colors.text2, marginBottom: 12 }}>
+                Aucun ingrédient trouvé pour cette semaine.
+              </Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 300, marginBottom: 12 }}>
+                {weekIngredients.map((ingredient, index) => (
+                  <View key={index} style={styles.ingredientRow}>
+                    <Text style={styles.ingredientDot}>•</Text>
+                    <Text style={styles.ingredientText}>
+                      {ingredient.name}
+                      {ingredient.quantity ? ` — ${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ""}` : ""}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setShowWeekModal(false)} style={styles.modalSecondary}>
+                <Text style={styles.modalSecondaryText}>Fermer</Text>
+              </Pressable>
+              <Pressable
+                onPress={createWeekList}
+                style={[styles.modalPrimary, weekIngredients.length === 0 && { opacity: 0.45 }]}
+                disabled={weekIngredients.length === 0}
+              >
+                <Text style={styles.modalPrimaryText}>Créer la liste</Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -113,29 +319,127 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: tokens.colors.bg },
-  content: { padding: 16, gap: 16, paddingBottom: 32 },
-  dayTitle: { fontSize: 18, fontWeight: "800", color: tokens.colors.text, marginBottom: 12 },
-  slot: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: tokens.colors.border },
-  slotLabel: { color: tokens.colors.primary, fontWeight: "800" },
-  slotValue: { color: tokens.colors.text2, marginTop: 4 },
-  planBtn: { marginTop: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, paddingVertical: 12, alignItems: "center" },
-  planBtnText: { color: tokens.colors.text, fontWeight: "800" },
-  generateBtn: { borderRadius: tokens.radius.full, backgroundColor: tokens.colors.primary, paddingVertical: 14, alignItems: "center" },
-  generateText: { color: tokens.colors.textInv, fontWeight: "800" },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(10,37,64,0.35)", alignItems: "center", justifyContent: "center", padding: 20 },
-  modalCard: { width: "100%", backgroundColor: tokens.colors.surface, borderRadius: tokens.radius.lg, padding: 16, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: tokens.colors.text },
-  toggleRow: { flexDirection: "row", gap: 8 },
-  toggleChip: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, alignItems: "center" },
-  toggleChipActive: { backgroundColor: tokens.colors.primary },
-  toggleText: { color: tokens.colors.text, fontWeight: "800" },
-  toggleTextActive: { color: tokens.colors.textInv },
-  modalInput: { minHeight: 48, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: tokens.colors.surface2, paddingHorizontal: 14, color: tokens.colors.text },
-  modalActions: { flexDirection: "row", gap: 10 },
-  modalSecondary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, alignItems: "center" },
-  modalSecondaryText: { color: tokens.colors.text, fontWeight: "800" },
-  modalPrimary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.primary, alignItems: "center" },
-  modalPrimaryText: { color: tokens.colors.textInv, fontWeight: "800" },
-});
+function makeStyles(
+  colors: ReturnType<typeof useAppTheme>["colors"],
+  radius: ReturnType<typeof useAppTheme>["radius"],
+  shadow: ReturnType<typeof useAppTheme>["shadow"],
+) {
+  return StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 16, paddingBottom: 32 },
+    dayHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    dayTitle: { fontSize: 15, fontWeight: "800", color: colors.text, flex: 1, textTransform: "capitalize" },
+    planBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.full,
+      backgroundColor: colors.primary,
+    },
+    planBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+    slot: {
+      paddingVertical: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    slotLeft: { flex: 1 },
+    slotEmpty: { color: colors.text2, fontStyle: "italic" },
+    slotLabel: { color: colors.primary, fontWeight: "800", fontSize: 13 },
+    slotValue: { color: colors.text, marginTop: 4, fontSize: 14 },
+    deleteIcon: { color: colors.text3, fontWeight: "800", paddingHorizontal: 8 },
+    generateBtn: {
+      borderRadius: radius.full,
+      backgroundColor: colors.primary,
+      paddingVertical: 15,
+      alignItems: "center",
+    },
+    generateText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(10,37,64,0.4)",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    },
+    modalCard: {
+      width: "100%",
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: 20,
+      gap: 12,
+      ...shadow.md,
+    },
+    modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
+    modalDate: { color: colors.text2, marginTop: -6, textTransform: "capitalize" },
+    toggleRow: { flexDirection: "row", gap: 8 },
+    toggleChip: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: radius.full,
+      backgroundColor: colors.surface3,
+      alignItems: "center",
+    },
+    toggleChipActive: { backgroundColor: colors.primary },
+    toggleText: { color: colors.text, fontWeight: "800" },
+    toggleTextActive: { color: "#fff" },
+    recipePickerBtn: {
+      minHeight: 48,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface2,
+      paddingHorizontal: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    recipePickerPlaceholder: { color: colors.text3, fontSize: 15 },
+    recipePickerSelected: { color: colors.text, fontWeight: "700", fontSize: 15, flex: 1 },
+    recipePickerArrow: { color: colors.text3, fontSize: 22 },
+    modalInput: {
+      minHeight: 48,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface2,
+      paddingHorizontal: 14,
+      color: colors.text,
+      fontSize: 15,
+    },
+    modalActions: { flexDirection: "row", gap: 10 },
+    modalSecondary: {
+      flex: 1,
+      paddingVertical: 13,
+      borderRadius: radius.full,
+      backgroundColor: colors.surface3,
+      alignItems: "center",
+    },
+    modalSecondaryText: { color: colors.text, fontWeight: "800" },
+    modalPrimary: {
+      flex: 1,
+      paddingVertical: 13,
+      borderRadius: radius.full,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+    },
+    modalPrimaryText: { color: "#fff", fontWeight: "800" },
+    pickerItem: {
+      paddingVertical: 14,
+      paddingHorizontal: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    pickerItemActive: { backgroundColor: colors.primary + "11" },
+    pickerItemText: { color: colors.text, fontWeight: "600", fontSize: 15 },
+    ingredientRow: { flexDirection: "row", gap: 8, paddingVertical: 4 },
+    ingredientDot: { color: colors.primary, fontWeight: "800" },
+    ingredientText: { color: colors.text, flex: 1 },
+  });
+}
