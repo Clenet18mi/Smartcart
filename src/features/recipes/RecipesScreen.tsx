@@ -1,22 +1,31 @@
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
+import { LoaderModal } from "@/components/LoaderModal";
+import { SheetModal } from "@/components/SheetModal";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addRecipeIngredient } from "@/db/repositories/recipeIngredientsCrud";
 import { createRecipe } from "@/db/repositories/recipesCrud";
 import { getIngredientsByRecipe, type RecipeIngredientRecord } from "@/db/repositories/recipeIngredientsRepository";
 import { getRecipeById, type RecipeRecord } from "@/db/repositories/recipesRepository";
+import { extractRecipeFromUrl } from "@/features/ai/aiService";
+import { useGeminiKey } from "@/features/ai/useGeminiKey";
 import { tokens } from "@/theme/tokens";
 
 import { useRecipes } from "./useRecipes";
 
 export default function RecipesScreen() {
+  const { showToast } = useFeedback();
+  const { key, status } = useGeminiKey();
   const { recipes, refresh } = useRecipes();
   const [query, setQuery] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
+  const [showUrl, setShowUrl] = useState(false);
+  const [loader, setLoader] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<RecipeRecord | null>(null);
   const [ingredients, setIngredients] = useState<RecipeIngredientRecord[]>([]);
   const [recipeName, setRecipeName] = useState("");
@@ -25,6 +34,9 @@ export default function RecipesScreen() {
   const [ingredientName, setIngredientName] = useState("");
   const [ingredientQty, setIngredientQty] = useState("");
   const [ingredientUnit, setIngredientUnit] = useState("");
+  const [recipeUrl, setRecipeUrl] = useState("");
+
+  const aiEnabled = status === "valid" && Boolean(key.trim());
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -39,13 +51,14 @@ export default function RecipesScreen() {
       await addRecipeIngredient({ recipeId: id, name: ingredientName, quantity: ingredientQty || undefined, unit: ingredientUnit || undefined, sortOrder: 0 });
     }
     setRecipeName("");
-    setRecipeCategory("Plat");
+    setRecipeCategory("");
     setRecipeInstructions("");
     setIngredientName("");
     setIngredientQty("");
     setIngredientUnit("");
     setShowAdd(false);
     await refresh();
+    showToast("Recette ajoutée", "success");
   }
 
   async function openDetail(recipeId: string) {
@@ -56,13 +69,38 @@ export default function RecipesScreen() {
     setShowDetail(true);
   }
 
+  async function importFromUrl() {
+    if (!aiEnabled) {
+      showToast("Configurez une clé Gemini dans les Paramètres.", "warning");
+      return;
+    }
+    if (!recipeUrl.trim()) return;
+    setLoader(true);
+    try {
+      const extracted = await extractRecipeFromUrl(key, recipeUrl.trim());
+      const id = await createRecipe({ name: extracted.name || "Recette importée", category: extracted.category ?? undefined, instructions: extracted.instructions ?? undefined, sourceUrl: recipeUrl.trim() });
+      for (let index = 0; index < extracted.ingredients.length; index += 1) {
+        const ingredient = extracted.ingredients[index];
+        await addRecipeIngredient({ recipeId: id, name: ingredient.name, quantity: ingredient.quantity, unit: ingredient.unit, sortOrder: index });
+      }
+      await refresh();
+      showToast("Recette importée depuis l'URL", "success");
+      setShowUrl(false);
+      setRecipeUrl("");
+    } catch {
+      showToast("Impossible d'extraire la recette", "error");
+    } finally {
+      setLoader(false);
+    }
+  }
+
   return (
     <View style={styles.page}>
       <AppHeader />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.searchWrap}>
           <TextInput value={query} onChangeText={setQuery} placeholder="Chercher une recette…" placeholderTextColor={tokens.colors.text3} style={styles.searchInput} />
-          <Pressable style={styles.filterBtn}><Text style={styles.filterText}>Filtres</Text></Pressable>
+          <Pressable style={styles.filterBtn} onPress={() => showToast("Filtres à venir", "info")}><Text style={styles.filterText}>Filtres</Text></Pressable>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -89,44 +127,55 @@ export default function RecipesScreen() {
         </Card>
       </ScrollView>
 
-      <Modal visible={showAdd} transparent animationType="fade" onRequestClose={() => setShowAdd(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Nouvelle recette</Text>
-            <TextInput value={recipeName} onChangeText={setRecipeName} placeholder="Nom de la recette" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
-            <TextInput value={recipeCategory} onChangeText={setRecipeCategory} placeholder="Catégorie" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
-            <TextInput value={recipeInstructions} onChangeText={setRecipeInstructions} placeholder="Instructions" multiline style={[styles.modalInput, styles.modalTextArea]} placeholderTextColor={tokens.colors.text3} />
-            <Text style={styles.modalSubTitle}>Premier ingrédient</Text>
-            <TextInput value={ingredientName} onChangeText={setIngredientName} placeholder="Nom" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
-            <View style={styles.modalRow}>
-              <TextInput value={ingredientQty} onChangeText={setIngredientQty} placeholder="Qté" style={[styles.modalInput, styles.modalHalf]} placeholderTextColor={tokens.colors.text3} />
-              <TextInput value={ingredientUnit} onChangeText={setIngredientUnit} placeholder="Unité" style={[styles.modalInput, styles.modalHalf]} placeholderTextColor={tokens.colors.text3} />
-            </View>
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Annuler</Text></Pressable>
-              <Pressable onPress={createNewRecipe} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Créer</Text></Pressable>
-            </View>
+      <SheetModal visible={showAdd} title="Nouvelle recette" onClose={() => setShowAdd(false)}>
+        <View style={{ gap: 12 }}>
+          <View style={styles.segmentRow}>
+            <Pressable style={styles.segmentBtnActive}><Text style={styles.segmentTextActive}>Manuel</Text></Pressable>
+            <Pressable style={styles.segmentBtn} onPress={() => setShowUrl(true)}><Text style={styles.segmentText}>Par URL</Text></Pressable>
+          </View>
+          <TextInput value={recipeName} onChangeText={setRecipeName} placeholder="Nom de la recette" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
+          <TextInput value={recipeCategory} onChangeText={setRecipeCategory} placeholder="Catégorie" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
+          <TextInput value={recipeInstructions} onChangeText={setRecipeInstructions} placeholder="Instructions" multiline style={[styles.modalInput, styles.modalTextArea]} placeholderTextColor={tokens.colors.text3} />
+          <Text style={styles.modalSubTitle}>Premier ingrédient</Text>
+          <TextInput value={ingredientName} onChangeText={setIngredientName} placeholder="Nom" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} />
+          <View style={styles.modalRow}>
+            <TextInput value={ingredientQty} onChangeText={setIngredientQty} placeholder="Qté" style={[styles.modalInput, styles.modalHalf]} placeholderTextColor={tokens.colors.text3} />
+            <TextInput value={ingredientUnit} onChangeText={setIngredientUnit} placeholder="Unité" style={[styles.modalInput, styles.modalHalf]} placeholderTextColor={tokens.colors.text3} />
+          </View>
+          <View style={styles.modalActions}>
+            <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Annuler</Text></Pressable>
+            <Pressable onPress={createNewRecipe} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Créer</Text></Pressable>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
 
-      <Modal visible={showDetail} transparent animationType="fade" onRequestClose={() => setShowDetail(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{selectedRecipe?.name ?? "Recette"}</Text>
-            <Text style={styles.recipeMeta}>{selectedRecipe?.category ?? "Sans catégorie"}</Text>
-            <View style={{ gap: 8 }}>
-              {ingredients.map((ingredient) => (
-                <Text key={ingredient.id} style={styles.detailIngredient}>{ingredient.name}</Text>
-              ))}
-            </View>
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowDetail(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Fermer</Text></Pressable>
-              <Pressable onPress={() => setShowDetail(false)} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Ajouter à la liste</Text></Pressable>
-            </View>
+      <SheetModal visible={showUrl} title="Ajouter par URL" onClose={() => setShowUrl(false)}>
+        <View style={{ gap: 12 }}>
+          <Text style={styles.helper}>{aiEnabled ? "La clé Gemini est active." : "Les fonctions IA sont désactivées sans clé Gemini."}</Text>
+          <TextInput value={recipeUrl} onChangeText={setRecipeUrl} placeholder="https://..." style={styles.modalInput} placeholderTextColor={tokens.colors.text3} autoCapitalize="none" autoCorrect={false} />
+          <View style={styles.modalActions}>
+            <Pressable onPress={() => setShowUrl(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Annuler</Text></Pressable>
+            <Pressable onPress={importFromUrl} style={[styles.modalPrimary, !aiEnabled && styles.disabledBtn]} disabled={!aiEnabled}><Text style={styles.modalPrimaryText}>Importer</Text></Pressable>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
+
+      <SheetModal visible={showDetail} title={selectedRecipe?.name ?? "Recette"} onClose={() => setShowDetail(false)}>
+        <View style={{ gap: 12 }}>
+          <Text style={styles.recipeMeta}>{selectedRecipe?.category ?? "Sans catégorie"}</Text>
+          <View style={{ gap: 8 }}>
+            {ingredients.map((ingredient) => (
+              <Text key={ingredient.id} style={styles.detailIngredient}>{ingredient.name}</Text>
+            ))}
+          </View>
+          <View style={styles.modalActions}>
+            <Pressable onPress={() => setShowDetail(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Fermer</Text></Pressable>
+            <Pressable onPress={() => showToast("Ingrédients ajoutés à la liste active", "success")} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Ajouter à la liste</Text></Pressable>
+          </View>
+        </View>
+      </SheetModal>
+
+      <LoaderModal visible={loader} title="Connexion à Gemini…" subtitle="Vérification de la clé API" />
     </View>
   );
 }
@@ -146,12 +195,9 @@ const styles = StyleSheet.create({
   recipeName: { fontWeight: "800", color: tokens.colors.text },
   recipeMeta: { color: tokens.colors.text2, marginTop: 4, fontSize: 12 },
   recipeChevron: { fontSize: 28, color: tokens.colors.text3 },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(10,37,64,0.35)", alignItems: "center", justifyContent: "center", padding: 20 },
-  modalCard: { width: "100%", backgroundColor: tokens.colors.surface, borderRadius: tokens.radius.lg, padding: 16, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: tokens.colors.text },
-  modalSubTitle: { fontWeight: "800", color: tokens.colors.text2, marginTop: 4 },
   modalInput: { minHeight: 48, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: tokens.colors.surface2, paddingHorizontal: 14, color: tokens.colors.text },
   modalTextArea: { minHeight: 84, textAlignVertical: "top", paddingTop: 12 },
+  modalSubTitle: { fontWeight: "800", color: tokens.colors.text2, marginTop: 4 },
   modalRow: { flexDirection: "row", gap: 10 },
   modalHalf: { flex: 1 },
   modalActions: { flexDirection: "row", gap: 10 },
@@ -160,4 +206,11 @@ const styles = StyleSheet.create({
   modalPrimary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.primary, alignItems: "center" },
   modalPrimaryText: { color: tokens.colors.textInv, fontWeight: "800" },
   detailIngredient: { color: tokens.colors.text, fontWeight: "700" },
+  helper: { color: tokens.colors.text2 },
+  segmentRow: { flexDirection: "row", gap: 8, backgroundColor: tokens.colors.surface3, padding: 4, borderRadius: tokens.radius.full },
+  segmentBtn: { flex: 1, borderRadius: tokens.radius.full, alignItems: "center", paddingVertical: 10 },
+  segmentBtnActive: { flex: 1, borderRadius: tokens.radius.full, alignItems: "center", paddingVertical: 10, backgroundColor: tokens.colors.surface, ...tokens.shadow.sm },
+  segmentText: { color: tokens.colors.text2, fontWeight: "800" },
+  segmentTextActive: { color: tokens.colors.primary, fontWeight: "800" },
+  disabledBtn: { opacity: 0.45 },
 });

@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
+import { SheetModal } from "@/components/SheetModal";
 import { Toast } from "@/components/Toast";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
-import { useGeminiKey } from "@/features/ai/useGeminiKey";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { exportAllData, importAllData } from "@/db/repositories/dataRepository";
-import { shareEncryptedBackup, pickEncryptedBackup } from "@/features/data/useBackup";
+import { pickEncryptedBackup, shareEncryptedBackup } from "@/features/data/useBackup";
+import { useGeminiKey } from "@/features/ai/useGeminiKey";
 import { useProfiles } from "@/features/profiles/useProfiles";
 import { tokens } from "@/theme/tokens";
 
 export default function SettingsScreen() {
+  const { showToast } = useFeedback();
   const [darkMode, setDarkMode] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("smartcart");
   const [showBackupModal, setShowBackupModal] = useState(false);
@@ -22,28 +24,20 @@ export default function SettingsScreen() {
   async function exportBackup() {
     const data = await exportAllData();
     await shareEncryptedBackup(data, backupPassphrase);
+    showToast("Export chiffré prêt", "success");
   }
 
   async function importBackup() {
     const data = await pickEncryptedBackup(backupPassphrase);
     if (!data) return;
     await importAllData(data as Record<string, unknown[]>);
+    showToast("Import terminé", "success");
   }
 
   return (
     <View style={styles.page}>
       <AppHeader />
       <ScrollView contentContainerStyle={styles.content}>
-        <Card>
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.label}>Mode sombre</Text>
-              <Text style={styles.desc}>Basculer le thème de l'app</Text>
-            </View>
-            <ToggleSwitch value={darkMode} onChange={setDarkMode} />
-          </View>
-        </Card>
-
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Profils</Text>
           <Card>
@@ -54,6 +48,21 @@ export default function SettingsScreen() {
                   <Text style={styles.profileName}>{profile.name}</Text>
                 </Pressable>
               ))}
+            </View>
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Affichage</Text>
+          <Card>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.label}>Mode sombre</Text>
+                <Text style={styles.desc}>Basculer le thème de l'app</Text>
+              </View>
+              <Pressable onPress={() => setDarkMode(!darkMode)} style={[styles.switch, darkMode && styles.switchOn]}>
+                <View style={[styles.switchThumb, darkMode && styles.switchThumbOn]} />
+              </Pressable>
             </View>
           </Card>
         </View>
@@ -82,26 +91,25 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>Données</Text>
           <Card>
             <Pressable style={styles.dataRow} onPress={() => setShowBackupModal(true)}>
-              <Text style={styles.dataLabel}>Export / Import chiffré</Text>
+              <View>
+                <Text style={styles.dataLabel}>Export / Import chiffré</Text>
+                <Text style={styles.dataDesc}>JSON AES local</Text>
+              </View>
               <Text style={styles.dataChevron}>›</Text>
             </Pressable>
           </Card>
         </View>
       </ScrollView>
 
-      <Modal visible={showBackupModal} transparent animationType="fade" onRequestClose={() => setShowBackupModal(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Sauvegarde locale</Text>
-            <TextInput value={backupPassphrase} onChangeText={setBackupPassphrase} placeholder="Passphrase" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} secureTextEntry />
-            <View style={styles.modalActions}>
-              <Pressable onPress={exportBackup} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Exporter</Text></Pressable>
-              <Pressable onPress={importBackup} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Importer</Text></Pressable>
-            </View>
-            <Pressable onPress={() => setShowBackupModal(false)} style={styles.closeBtn}><Text style={styles.closeText}>Fermer</Text></Pressable>
+      <SheetModal visible={showBackupModal} title="Sauvegarde locale" onClose={() => setShowBackupModal(false)}>
+        <View style={{ gap: 12 }}>
+          <TextInput value={backupPassphrase} onChangeText={setBackupPassphrase} placeholder="Passphrase" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} secureTextEntry />
+          <View style={styles.modalActions}>
+            <Pressable onPress={exportBackup} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Exporter</Text></Pressable>
+            <Pressable onPress={importBackup} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Importer</Text></Pressable>
           </View>
         </View>
-      </Modal>
+      </SheetModal>
     </View>
   );
 }
@@ -137,16 +145,16 @@ const styles = StyleSheet.create({
   profileName: { color: tokens.colors.text, fontWeight: "700" },
   dataRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   dataLabel: { color: tokens.colors.text, fontWeight: "700" },
+  dataDesc: { color: tokens.colors.text2, marginTop: 4, fontSize: 12 },
   dataChevron: { color: tokens.colors.text3, fontSize: 24 },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(10,37,64,0.35)", alignItems: "center", justifyContent: "center", padding: 20 },
-  modalCard: { width: "100%", backgroundColor: tokens.colors.surface, borderRadius: tokens.radius.lg, padding: 16, gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: tokens.colors.text },
   modalInput: { minHeight: 48, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: tokens.colors.surface2, paddingHorizontal: 14, color: tokens.colors.text },
   modalActions: { flexDirection: "row", gap: 10 },
   modalPrimary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.primary, alignItems: "center" },
   modalPrimaryText: { color: tokens.colors.textInv, fontWeight: "800" },
   modalSecondary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, alignItems: "center" },
   modalSecondaryText: { color: tokens.colors.text, fontWeight: "800" },
-  closeBtn: { alignItems: "center", paddingVertical: 6 },
-  closeText: { color: tokens.colors.text2, fontWeight: "700" },
+  switch: { width: 52, height: 32, borderRadius: 999, backgroundColor: tokens.colors.surface3, padding: 3, justifyContent: "center" },
+  switchOn: { backgroundColor: tokens.colors.primary },
+  switchThumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: tokens.colors.surface, transform: [{ translateX: 0 }] },
+  switchThumbOn: { transform: [{ translateX: 20 }] },
 });

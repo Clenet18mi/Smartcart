@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { Syne_700Bold, Syne_800ExtraBold } from "@expo-google-fonts/syne";
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from "@expo-google-fonts/dm-sans";
 
+import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
 import { AppThemeProvider } from "@/theme/ThemeProvider";
 
 export default function RootLayout() {
@@ -22,10 +23,12 @@ export default function RootLayout() {
 
   return (
     <AppThemeProvider>
-      <View style={{ flex: 1 }}>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
-      </View>
+      <FeedbackProvider>
+        <View style={{ flex: 1 }}>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }} />
+        </View>
+      </FeedbackProvider>
     </AppThemeProvider>
   );
 }
