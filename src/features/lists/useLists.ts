@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { archiveList, createList } from "@/db/repositories/listsCrud";
+import { getFallbackActiveListId, setActiveListId } from "@/db/repositories/activeListRepository";
 import { getLists, type ListRecord } from "@/db/repositories/listsRepository";
 import { seedDatabase } from "@/db/seed";
 
@@ -17,6 +18,10 @@ export function useLists() {
     void (async () => {
       await seedDatabase();
       await refresh();
+      const active = await getFallbackActiveListId();
+      if (active) {
+        await setActiveListId(active);
+      }
       setLoading(false);
     })();
   }, [refresh]);

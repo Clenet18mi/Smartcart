@@ -1,17 +1,18 @@
-import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tokens } from "@/theme/tokens";
 
 const tabs = [
   { name: "lists", label: "Listes", icon: "☰" },
+  { name: "recipes", label: "Recettes", icon: "▦" },
+  { name: "calendar", label: "Calendrier", icon: "◌" },
   { name: "profile", label: "Profil", icon: "◉" },
 ];
 
-export function BottomTabs({ state, descriptors, navigation }: BottomTabBarProps) {
+export function BottomTabs({ state, descriptors, navigation }: any) {
   return (
     <View style={styles.wrap}>
-      {state.routes.map((route, index) => {
+      {state.routes.map((route: { key: string; name: string }, index: number) => {
         const focused = state.index === index;
         const descriptor = descriptors[route.key];
         const tab = tabs.find((entry) => entry.name === route.name) ?? { label: descriptor.options.title ?? route.name, icon: "•" };

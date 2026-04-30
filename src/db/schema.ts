@@ -45,4 +45,37 @@ CREATE TABLE IF NOT EXISTS items (
   updated_at TEXT NOT NULL,
   FOREIGN KEY(list_id) REFERENCES lists(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS recipes (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT,
+  instructions TEXT,
+  source_url TEXT,
+  image_uri TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recipe_ingredients (
+  id TEXT PRIMARY KEY NOT NULL,
+  recipe_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  quantity TEXT,
+  unit TEXT,
+  category_id TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS meal_plans (
+  id TEXT PRIMARY KEY NOT NULL,
+  date TEXT NOT NULL,
+  meal_type TEXT NOT NULL,
+  recipe_id TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE SET NULL
+);
 `;

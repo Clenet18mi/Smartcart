@@ -1,17 +1,34 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { Toast } from "@/components/Toast";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useGeminiKey } from "@/features/ai/useGeminiKey";
+import { exportAllData, importAllData } from "@/db/repositories/dataRepository";
+import { shareEncryptedBackup, pickEncryptedBackup } from "@/features/data/useBackup";
+import { useProfiles } from "@/features/profiles/useProfiles";
 import { tokens } from "@/theme/tokens";
 
 export default function SettingsScreen() {
   const [darkMode, setDarkMode] = useState(false);
-  const { key, status, masked, setKey, testKey, removeKey, reveal, setReveal } = useGeminiKey();
+  const [backupPassphrase, setBackupPassphrase] = useState("smartcart");
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const { key, status, setKey, testKey, removeKey, reveal, setReveal } = useGeminiKey();
+  const { profiles, activeProfileId, activate } = useProfiles();
   const statusTone = useMemo(() => (status === "valid" ? "success" : status === "invalid" ? "error" : "warning"), [status]);
+
+  async function exportBackup() {
+    const data = await exportAllData();
+    await shareEncryptedBackup(data, backupPassphrase);
+  }
+
+  async function importBackup() {
+    const data = await pickEncryptedBackup(backupPassphrase);
+    if (!data) return;
+    await importAllData(data as Record<string, unknown[]>);
+  }
 
   return (
     <View style={styles.page}>
@@ -28,6 +45,20 @@ export default function SettingsScreen() {
         </Card>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Profils</Text>
+          <Card>
+            <View style={styles.profileRowWrap}>
+              {profiles.map((profile) => (
+                <Pressable key={profile.id} onPress={() => activate(profile.id)} style={[styles.profileChip, activeProfileId === profile.id && styles.profileChipActive]}>
+                  <Text style={styles.profileAvatar}>{profile.avatar}</Text>
+                  <Text style={styles.profileName}>{profile.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Intelligence Artificielle</Text>
           <Card>
             <Text style={styles.label}>Clé API Gemini</Text>
@@ -36,16 +67,7 @@ export default function SettingsScreen() {
             </Text>
             <View style={styles.inputWrap}>
               <Text style={styles.keyIcon}>🔑</Text>
-              <TextInput
-                value={key}
-                onChangeText={setKey}
-                secureTextEntry={!reveal}
-                placeholder="AIza…"
-                placeholderTextColor={tokens.colors.text3}
-                style={styles.input}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
+              <TextInput value={key} onChangeText={setKey} secureTextEntry={!reveal} placeholder="AIza…" placeholderTextColor={tokens.colors.text3} style={styles.input} autoCapitalize="none" autoCorrect={false} />
               <Pressable onPress={() => setReveal(!reveal)} style={styles.eyeBtn}><Text>{reveal ? "🙈" : "👁️"}</Text></Pressable>
             </View>
             <View style={styles.actions}>
@@ -55,14 +77,38 @@ export default function SettingsScreen() {
             {!key ? <Toast message="Les fonctions IA sont désactivées tant qu'une clé n'est pas configurée." tone="warning" /> : null}
           </Card>
         </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Données</Text>
+          <Card>
+            <Pressable style={styles.dataRow} onPress={() => setShowBackupModal(true)}>
+              <Text style={styles.dataLabel}>Export / Import chiffré</Text>
+              <Text style={styles.dataChevron}>›</Text>
+            </Pressable>
+          </Card>
+        </View>
       </ScrollView>
+
+      <Modal visible={showBackupModal} transparent animationType="fade" onRequestClose={() => setShowBackupModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Sauvegarde locale</Text>
+            <TextInput value={backupPassphrase} onChangeText={setBackupPassphrase} placeholder="Passphrase" style={styles.modalInput} placeholderTextColor={tokens.colors.text3} secureTextEntry />
+            <View style={styles.modalActions}>
+              <Pressable onPress={exportBackup} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Exporter</Text></Pressable>
+              <Pressable onPress={importBackup} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Importer</Text></Pressable>
+            </View>
+            <Pressable onPress={() => setShowBackupModal(false)} style={styles.closeBtn}><Text style={styles.closeText}>Fermer</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: tokens.colors.bg },
-  content: { padding: 16, gap: 16 },
+  content: { padding: 16, gap: 16, paddingBottom: 32 },
   section: { gap: 10 },
   sectionTitle: { fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 1.2, color: tokens.colors.text2, marginLeft: 4 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
@@ -84,4 +130,23 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: tokens.colors.textInv, fontWeight: "800" },
   dangerBtn: { backgroundColor: tokens.colors.surface3 },
   dangerBtnText: { color: tokens.colors.error, fontWeight: "800" },
+  profileRowWrap: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  profileChip: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, flexDirection: "row", gap: 8, alignItems: "center" },
+  profileChipActive: { backgroundColor: tokens.colors.surface, borderWidth: 1, borderColor: tokens.colors.primary },
+  profileAvatar: { fontSize: 16 },
+  profileName: { color: tokens.colors.text, fontWeight: "700" },
+  dataRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  dataLabel: { color: tokens.colors.text, fontWeight: "700" },
+  dataChevron: { color: tokens.colors.text3, fontSize: 24 },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(10,37,64,0.35)", alignItems: "center", justifyContent: "center", padding: 20 },
+  modalCard: { width: "100%", backgroundColor: tokens.colors.surface, borderRadius: tokens.radius.lg, padding: 16, gap: 12 },
+  modalTitle: { fontSize: 18, fontWeight: "800", color: tokens.colors.text },
+  modalInput: { minHeight: 48, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: tokens.colors.surface2, paddingHorizontal: 14, color: tokens.colors.text },
+  modalActions: { flexDirection: "row", gap: 10 },
+  modalPrimary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.primary, alignItems: "center" },
+  modalPrimaryText: { color: tokens.colors.textInv, fontWeight: "800" },
+  modalSecondary: { flex: 1, paddingVertical: 12, borderRadius: tokens.radius.full, backgroundColor: tokens.colors.surface3, alignItems: "center" },
+  modalSecondaryText: { color: tokens.colors.text, fontWeight: "800" },
+  closeBtn: { alignItems: "center", paddingVertical: 6 },
+  closeText: { color: tokens.colors.text2, fontWeight: "700" },
 });

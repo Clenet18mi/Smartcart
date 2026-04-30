@@ -36,6 +36,23 @@ export async function seedDatabase() {
   );
 
   await db.runAsync(
+    "INSERT INTO profiles (id, name, avatar, color, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+    ["profile-me", "Moi", "👤", "#667eea", now],
+  );
+  await db.runAsync(
+    "INSERT INTO profiles (id, name, avatar, color, is_active, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+    ["profile-partner", "Conjoint·e", "👩", "#f5576c", now],
+  );
+  await db.runAsync(
+    "INSERT INTO profiles (id, name, avatar, color, is_active, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+    ["profile-child", "Enfant", "🧒", "#43e97b", now],
+  );
+  await db.runAsync(
+    "INSERT INTO settings (key, value, updated_at) VALUES ('active_profile_id', ?, ?) ON CONFLICT(key) DO NOTHING",
+    ["profile-me", now],
+  );
+
+  await db.runAsync(
     "INSERT INTO items (id, list_id, name, quantity, unit, category_id, checked, profile_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
     ["item-1", "list-week", "Tomates cerise", "2", "barquettes", "cat-veg", null, now, now],
   );

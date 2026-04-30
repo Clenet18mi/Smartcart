@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AppHeader } from "@/components/AppHeader";
@@ -6,6 +6,7 @@ import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { getFallbackActiveListId, setActiveListId } from "@/db/repositories/activeListRepository";
 import { tokens } from "@/theme/tokens";
 
 import { useItems } from "./useItems";
@@ -21,6 +22,23 @@ export default function ListsScreen() {
   const [newItemQty, setNewItemQty] = useState("");
   const [newItemUnit, setNewItemUnit] = useState("pcs");
   const [newItemCategory, setNewItemCategory] = useState("Fruits");
+
+  useEffect(() => {
+    void (async () => {
+      const fallback = await getFallbackActiveListId();
+      if (fallback) {
+        setSelectedListId(fallback);
+        await setActiveListId(fallback);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedListId && lists[0]) {
+      setSelectedListId(lists[0].id);
+      void setActiveListId(lists[0].id);
+    }
+  }, [lists, selectedListId]);
 
   const selectedList = useMemo(() => selectedListId ? lists.find((list) => list.id === selectedListId) ?? lists[0] : lists[0], [lists, selectedListId]);
   const activeListId = selectedList?.id;
@@ -83,9 +101,9 @@ export default function ListsScreen() {
           ) : (
             <View style={{ gap: 10 }}>
               {items.map((item) => (
-                <Pressable key={item.id} onPress={() => toggle(item.id, !item.checked)} style={[styles.itemRow, item.checked && styles.itemRowChecked]}>
+                <Pressable key={item.id} onPress={() => toggle(item.id, !item.checked)} style={[styles.itemRow, item.checked ? styles.itemRowChecked : undefined]}>
                   <View style={styles.itemText}>
-                    <Text style={[styles.itemName, item.checked && styles.itemNameChecked]}>{item.name}</Text>
+                    <Text style={[styles.itemName, item.checked ? styles.itemNameChecked : undefined]}>{item.name}</Text>
                     <Text style={styles.itemMeta}>{item.quantity ?? ""} {item.unit ?? ""}</Text>
                   </View>
                   <ToggleSwitch value={Boolean(item.checked)} onChange={(value) => toggle(item.id, value)} />
