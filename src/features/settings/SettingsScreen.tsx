@@ -10,15 +10,16 @@ import { exportAllData, importAllData } from "@/db/repositories/dataRepository";
 import { pickEncryptedBackup, shareEncryptedBackup } from "@/features/data/useBackup";
 import { useGeminiKey } from "@/features/ai/useGeminiKey";
 import { useProfiles } from "@/features/profiles/useProfiles";
+import { useAppTheme } from "@/theme/ThemeProvider";
 import { tokens } from "@/theme/tokens";
 
 export default function SettingsScreen() {
   const { showToast } = useFeedback();
-  const [darkMode, setDarkMode] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("smartcart");
   const [showBackupModal, setShowBackupModal] = useState(false);
   const { key, status, setKey, testKey, removeKey, reveal, setReveal } = useGeminiKey();
   const { profiles, activeProfileId, activate } = useProfiles();
+  const { scheme, setScheme } = useAppTheme();
   const statusTone = useMemo(() => (status === "valid" ? "success" : status === "invalid" ? "error" : "warning"), [status]);
 
   async function exportBackup() {
@@ -60,8 +61,8 @@ export default function SettingsScreen() {
                 <Text style={styles.label}>Mode sombre</Text>
                 <Text style={styles.desc}>Basculer le thème de l'app</Text>
               </View>
-              <Pressable onPress={() => setDarkMode(!darkMode)} style={[styles.switch, darkMode && styles.switchOn]}>
-                <View style={[styles.switchThumb, darkMode && styles.switchThumbOn]} />
+              <Pressable onPress={() => setScheme(scheme === "dark" ? "light" : "dark")} style={[styles.switch, scheme === "dark" && styles.switchOn]}>
+                <View style={[styles.switchThumb, scheme === "dark" && styles.switchThumbOn]} />
               </Pressable>
             </View>
           </Card>
