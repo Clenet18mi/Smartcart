@@ -7,7 +7,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoaderModal } from "@/components/LoaderModal";
 import { SheetModal } from "@/components/SheetModal";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { addIngredientToList } from "@/db/repositories/itemsCrud";
 import { addRecipeIngredient } from "@/db/repositories/recipeIngredientsCrud";
+import { getFallbackActiveListId } from "@/db/repositories/activeListRepository";
 import { createRecipe } from "@/db/repositories/recipesCrud";
 import { getIngredientsByRecipe, type RecipeIngredientRecord } from "@/db/repositories/recipeIngredientsRepository";
 import { getRecipeById, type RecipeRecord } from "@/db/repositories/recipesRepository";
@@ -67,6 +69,19 @@ export default function RecipesScreen() {
     setSelectedRecipe(recipe);
     setIngredients(await getIngredientsByRecipe(recipeId));
     setShowDetail(true);
+  }
+
+  async function addIngredientsToList() {
+    const activeListId = await getFallbackActiveListId();
+    if (!activeListId) {
+      showToast("Aucune liste active trouvée", "warning");
+      return;
+    }
+    for (const ingredient of ingredients) {
+      await addIngredientToList({ listId: activeListId, name: ingredient.name, quantity: ingredient.quantity ?? undefined, unit: ingredient.unit ?? undefined });
+    }
+    showToast("Ingrédients ajoutés à la liste active", "success");
+    setShowDetail(false);
   }
 
   async function importFromUrl() {
@@ -170,7 +185,7 @@ export default function RecipesScreen() {
           </View>
           <View style={styles.modalActions}>
             <Pressable onPress={() => setShowDetail(false)} style={styles.modalSecondary}><Text style={styles.modalSecondaryText}>Fermer</Text></Pressable>
-            <Pressable onPress={() => showToast("Ingrédients ajoutés à la liste active", "success")} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Ajouter à la liste</Text></Pressable>
+            <Pressable onPress={addIngredientsToList} style={styles.modalPrimary}><Text style={styles.modalPrimaryText}>Ajouter à la liste</Text></Pressable>
           </View>
         </View>
       </SheetModal>

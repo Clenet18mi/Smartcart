@@ -19,3 +19,26 @@ export async function toggleItemChecked(id: string, checked: boolean) {
   const db = await getDb();
   await db.runAsync("UPDATE items SET checked = ?, updated_at = ? WHERE id = ?", [checked ? 1 : 0, new Date().toISOString(), id]);
 }
+
+export async function getOrCreateItemByName(input: { listId: string; name: string; quantity?: string; unit?: string; categoryId?: string | null; profileId?: string | null; }) {
+  const db = await getDb();
+  const existing = await db.getAllAsync<{ id: string; quantity: string | null; unit: string | null }>(
+    "SELECT id, quantity, unit FROM items WHERE list_id = ? AND LOWER(name) = LOWER(?) AND checked = 0 LIMIT 1",
+    [input.listId, input.name.trim()],
+  );
+  if (existing[0]) {
+    const current = existing[0];
+    const nextQuantity = input.quantity ?? current.quantity ?? null;
+    const nextUnit = input.unit ?? current.unit ?? null;
+    await db.runAsync(
+      "UPDATE items SET quantity = ?, unit = ?, updated_at = ? WHERE id = ?",
+      [nextQuantity, nextUnit, new Date().toISOString(), current.id],
+    );
+    return current.id;
+  }
+  return createItem(input);
+}
+
+export async function addIngredientToList(input: { listId: string; name: string; quantity?: string; unit?: string; categoryId?: string | null; profileId?: string | null; }) {
+  return getOrCreateItemByName(input);
+}

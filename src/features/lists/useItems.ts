@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { createItem, toggleItemChecked } from "@/db/repositories/itemsCrud";
+import { createItem, getOrCreateItemByName, toggleItemChecked } from "@/db/repositories/itemsCrud";
 import { getItemsByList, type ItemRecord } from "@/db/repositories/itemsRepository";
 
 export function useItems(listId?: string) {
@@ -24,10 +24,16 @@ export function useItems(listId?: string) {
     await refresh();
   }, [listId, refresh]);
 
+  const addOrMergeItem = useCallback(async (input: { name: string; quantity?: string; unit?: string; categoryId?: string | null; profileId?: string | null; }) => {
+    if (!listId) return;
+    await getOrCreateItemByName({ listId, ...input });
+    await refresh();
+  }, [listId, refresh]);
+
   const toggle = useCallback(async (id: string, checked: boolean) => {
     await toggleItemChecked(id, checked);
     await refresh();
   }, [refresh]);
 
-  return { items, refresh, addItem, toggle };
+  return { items, refresh, addItem, addOrMergeItem, toggle };
 }

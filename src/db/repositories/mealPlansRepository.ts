@@ -22,3 +22,15 @@ export async function getMealPlansForMonth(monthPrefix: string) {
     [`${monthPrefix}%`],
   );
 }
+
+export async function getMealPlansByDateRange(start: string, end: string) {
+  const db = await getDb();
+  return db.getAllAsync<MealPlanRecord>(
+    `SELECT meal_plans.*, recipes.name as recipe_name
+     FROM meal_plans
+     LEFT JOIN recipes ON recipes.id = meal_plans.recipe_id
+     WHERE meal_plans.date BETWEEN ? AND ?
+     ORDER BY meal_plans.date ASC`,
+    [start, end],
+  );
+}

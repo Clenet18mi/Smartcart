@@ -4,12 +4,18 @@ import { Calendar } from "react-native-calendars";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { addIngredientToList } from "@/db/repositories/itemsCrud";
 import { createMealPlan } from "@/db/repositories/mealPlansCrud";
+import { getMealPlansByDateRange } from "@/db/repositories/mealPlansRepository";
+import { getIngredientsByRecipeIds } from "@/db/repositories/recipeIngredientsRepository";
+import { getFallbackActiveListId } from "@/db/repositories/activeListRepository";
 import { tokens } from "@/theme/tokens";
 
 import { useMealPlans } from "./useMealPlans";
 
 export default function CalendarScreen() {
+  const { showToast } = useFeedback();
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [mealType, setMealType] = useState<"midi" | "soir">("midi");
@@ -29,6 +35,24 @@ export default function CalendarScreen() {
     await createMealPlan({ date: selectedDate, mealType, note: note.trim() || null });
     setNote("");
     setShowPlanModal(false);
+    showToast("Repas planifié", "success");
+  }
+
+  async function generateWeeklyList() {
+    const activeListId = await getFallbackActiveListId();
+    if (!activeListId) {
+      showToast("Aucune liste active trouvée", "warning");
+      return;
+    }
+    const endDate = new Date(selectedDate);
+    endDate.setDate(endDate.getDate() + 6);
+    const plans = await getMealPlansByDateRange(selectedDate, endDate.toISOString().slice(0, 10));
+    const recipeIds = plans.map((plan) => plan.recipe_id).filter((value): value is string => Boolean(value));
+    const ingredients = await getIngredientsByRecipeIds(recipeIds);
+    for (const ingredient of ingredients) {
+      await addIngredientToList({ listId: activeListId, name: ingredient.name, quantity: ingredient.quantity ?? undefined, unit: ingredient.unit ?? undefined });
+    }
+    showToast("Liste de la semaine générée", "success");
   }
 
   return (
@@ -64,7 +88,7 @@ export default function CalendarScreen() {
           </Pressable>
         </Card>
 
-        <Pressable style={styles.generateBtn}>
+        <Pressable style={styles.generateBtn} onPress={generateWeeklyList}>
           <Text style={styles.generateText}>Générer la liste de la semaine</Text>
         </Pressable>
       </ScrollView>
