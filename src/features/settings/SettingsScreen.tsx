@@ -7,7 +7,7 @@
  *  - Feature 8 : Suggestions saisonnières IA (appel Gemini)
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -34,6 +34,7 @@ import { getArchivedLists, type ListRecord } from "@/db/repositories/listsReposi
 import { restoreList, deleteListPermanently } from "@/db/repositories/listsCrud";
 import { createProfile, deleteProfile } from "@/db/repositories/profilesRepository";
 import { askSeasonalSuggestions } from "@/features/ai/aiService";
+import { getSetting, setSetting } from "@/db/repositories/settingsRepository";
 
 // ── Avatar options for profile creation ──────────────────────────────────────
 
@@ -50,6 +51,14 @@ export default function SettingsScreen() {
   // AI key
   const { key, status, setKey, testKey, removeKey, reveal, setReveal } = useGeminiKey();
   const aiEnabled = status === "valid" && Boolean(key.trim());
+
+  // AI categorization toggle (Feature #5)
+  const [aiCatEnabled, setAiCatEnabled] = useState(true);
+  useEffect(() => {
+    void getSetting("ai_categorization_enabled").then((val) => {
+      if (val !== null) setAiCatEnabled(val === "1");
+    });
+  }, []);
 
   // Profiles
   const { profiles, activeProfileId, activate, refresh: refreshProfiles } = useProfiles();
@@ -309,9 +318,30 @@ export default function SettingsScreen() {
                 tone="warning"
               />
             ) : null}
-          </Card>
 
-          {/* Feature 8: Seasonal suggestions */}
+            {/* Feature #5: AI categorization toggle */}
+            {aiEnabled && (
+              <View style={styles.row}>
+                <View style={styles.rowText}>
+                  <Text style={styles.label}>Catégorisation automatique</Text>
+                  <Text style={styles.desc}>Classifie les articles ajoutés via Gemini</Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    const next = !aiCatEnabled;
+                    setAiCatEnabled(next);
+                    void setSetting("ai_categorization_enabled", next ? "1" : "0");
+                  }}
+                  style={[styles.switch, aiCatEnabled && styles.switchOn]}
+                  accessibilityLabel="Activer la catégorisation automatique par IA"
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: aiCatEnabled }}
+                >
+                  <View style={[styles.switchThumb, aiCatEnabled && styles.switchThumbOn]} />
+                </Pressable>
+              </View>
+            )}
+          </Card>
           <Pressable
             style={[styles.seasonalBtn, !aiEnabled && styles.seasonalBtnDisabled]}
             onPress={() => { setShowSeasonal(true); void fetchSeasonalSuggestions(); }}

@@ -275,12 +275,19 @@ export default function ListsScreen() {
               <Text style={styles.countLabel}>articles restants</Text>
             </View>
             <View style={styles.summaryActions}>
-              <Pressable style={styles.smallBtn} onPress={handleClearChecked}>
+              <Pressable
+                style={styles.smallBtn}
+                onPress={handleClearChecked}
+                accessibilityLabel="Supprimer les articles cochés"
+                accessibilityRole="button"
+              >
                 <Text style={styles.smallBtnText}>Nettoyer</Text>
               </Pressable>
               <Pressable
                 style={styles.smallBtn}
                 onPress={() => showToast("Fonctionnalité à venir", "info")}
+                accessibilityLabel="Partager la liste"
+                accessibilityRole="button"
               >
                 <Text style={styles.smallBtnText}>Partager</Text>
               </Pressable>
@@ -307,6 +314,10 @@ export default function ListsScreen() {
                     })
                   }
                   style={[styles.itemRow, item.checked ? styles.itemRowChecked : undefined]}
+                  accessibilityLabel={`${item.name}${item.quantity ? `, ${item.quantity}${item.unit ? " " + item.unit : ""}` : ""}${item.checked ? ", coché" : ""}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: item.checked }}
+                  accessibilityHint="Appuyer pour cocher, maintenir pour les options"
                 >
                   <View style={[styles.checkbox, item.checked && styles.checkboxChecked]}>
                     {item.checked ? <Text style={styles.checkmark}>✓</Text> : null}
@@ -355,6 +366,8 @@ export default function ListsScreen() {
                     }
                     hitSlop={8}
                     style={styles.moreBtn}
+                    accessibilityLabel={`Options pour ${item.name}`}
+                    accessibilityRole="button"
                   >
                     <Text style={styles.moreBtnText}>•••</Text>
                   </Pressable>
@@ -364,13 +377,23 @@ export default function ListsScreen() {
           )}
         </Card>
 
-        <Pressable style={styles.addListBtn} onPress={() => setShowAdd(true)}>
+        <Pressable
+          style={styles.addListBtn}
+          onPress={() => setShowAdd(true)}
+          accessibilityLabel="Créer une nouvelle liste"
+          accessibilityRole="button"
+        >
           <Text style={styles.addListText}>+ Nouvelle liste</Text>
         </Pressable>
       </ScrollView>
 
       {/* FAB */}
-      <Pressable style={styles.fab} onPress={() => setShowAddItem(true)}>
+      <Pressable
+        style={styles.fab}
+        onPress={() => setShowAddItem(true)}
+        accessibilityLabel="Ajouter un article"
+        accessibilityRole="button"
+      >
         <Text style={styles.fabText}>+</Text>
       </Pressable>
 
@@ -518,19 +541,19 @@ export default function ListsScreen() {
         <Pressable style={styles.modalBackdrop} onPress={() => setShowContext(false)}>
           <View style={styles.contextCard}>
             <Text style={styles.contextTitle}>{contextTarget?.name}</Text>
-            <Pressable style={styles.contextItem} onPress={startEdit}>
+            <Pressable style={styles.contextItem} onPress={startEdit} accessibilityLabel="Modifier l'article" accessibilityRole="button">
               <Text style={styles.contextItemText}>✏️ Modifier</Text>
             </Pressable>
             <View style={styles.contextDivider} />
-            <Pressable style={styles.contextItem} onPress={startAssign}>
+            <Pressable style={styles.contextItem} onPress={startAssign} accessibilityLabel="Assigner à un membre" accessibilityRole="button">
               <Text style={styles.contextItemText}>👤 Assigner</Text>
             </Pressable>
             <View style={styles.contextDivider} />
-            <Pressable style={styles.contextItem} onPress={confirmDelete}>
+            <Pressable style={styles.contextItem} onPress={confirmDelete} accessibilityLabel="Supprimer l'article" accessibilityRole="button">
               <Text style={[styles.contextItemText, { color: colors.error }]}>🗑️ Supprimer</Text>
             </Pressable>
             <View style={styles.contextDivider} />
-            <Pressable style={styles.contextItem} onPress={() => setShowContext(false)}>
+            <Pressable style={styles.contextItem} onPress={() => setShowContext(false)} accessibilityLabel="Annuler" accessibilityRole="button">
               <Text style={[styles.contextItemText, { color: colors.text2 }]}>Annuler</Text>
             </Pressable>
           </View>

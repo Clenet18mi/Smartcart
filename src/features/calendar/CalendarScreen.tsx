@@ -16,6 +16,7 @@ import { Card } from "@/components/Card";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addIngredientToList } from "@/db/repositories/itemsCrud";
 import { createList } from "@/db/repositories/listsCrud";
+import { getLists } from "@/db/repositories/listsRepository";
 import { createMealPlan, deleteMealPlan } from "@/db/repositories/mealPlansCrud";
 import { getMealPlansByDateRange } from "@/db/repositories/mealPlansRepository";
 import { getIngredientsByRecipeIds } from "@/db/repositories/recipeIngredientsRepository";
@@ -100,6 +101,11 @@ export default function CalendarScreen() {
   // Week list modal
   const [showWeekModal, setShowWeekModal] = useState(false);
   const [weekIngredients, setWeekIngredients] = useState<MergedIngredient[]>([]);
+
+  // Note → list modal
+  const [showNoteToList, setShowNoteToList] = useState(false);
+  const [noteToListText, setNoteToListText] = useState<string>("");
+  const [availableLists, setAvailableLists] = useState<{ id: string; name: string; color: string }[]>([]);
 
   // Culinary assistant modal (Feature 5)
   const [showAssistant, setShowAssistant] = useState(false);
@@ -188,6 +194,26 @@ export default function CalendarScreen() {
     showToast(`Liste « ${weekLabel} » créée (${weekIngredients.length} articles)`, "success");
   }
 
+  async function handleNoteToList(note: string) {
+    const lists = await getLists();
+    setAvailableLists(lists);
+    setNoteToListText(note);
+    setShowNoteToList(true);
+  }
+
+  async function addNoteToList(listId: string) {
+    const lines = noteToListText
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const line of lines) {
+      await addIngredientToList({ listId, name: line });
+    }
+    const list = availableLists.find((l) => l.id === listId);
+    setShowNoteToList(false);
+    showToast(`${lines.length} article${lines.length > 1 ? "s" : ""} ajouté${lines.length > 1 ? "s" : ""} à « ${list?.name ?? "la liste"} »`, "success");
+  }
+
   // Feature 5: culinary assistant
   async function askAssistant() {
     if (!aiEnabled) {
@@ -261,8 +287,24 @@ export default function CalendarScreen() {
                   <Text style={styles.slotValue}>
                     {plan.recipe_name ?? plan.note ?? "Repas planifié"}
                   </Text>
+                  {/* Feature #4: note → list button */}
+                  {plan.note && !plan.recipe_id && (
+                    <Pressable
+                      onPress={() => void handleNoteToList(plan.note!)}
+                      accessibilityLabel="Ajouter la note à une liste"
+                      accessibilityRole="button"
+                      style={styles.noteToListBtn}
+                    >
+                      <Text style={styles.noteToListText}>📋 → Liste</Text>
+                    </Pressable>
+                  )}
                 </View>
-                <Pressable onPress={() => void handleDeletePlan(plan.id)} hitSlop={8}>
+                <Pressable
+                  onPress={() => void handleDeletePlan(plan.id)}
+                  hitSlop={8}
+                  accessibilityLabel={`Supprimer le repas ${plan.recipe_name ?? plan.note ?? ""}`}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.deleteIcon}>✕</Text>
                 </Pressable>
               </View>
@@ -270,7 +312,12 @@ export default function CalendarScreen() {
           )}
         </Card>
 
-        <Pressable style={styles.generateBtn} onPress={() => void prepareWeekList()}>
+        <Pressable
+          style={styles.generateBtn}
+          onPress={() => void prepareWeekList()}
+          accessibilityLabel="Générer la liste de la semaine"
+          accessibilityRole="button"
+        >
           <Text style={styles.generateText}>📋 Générer la liste de la semaine</Text>
         </Pressable>
 
@@ -481,6 +528,45 @@ export default function CalendarScreen() {
           </View>
         </View>
       </Modal>
+      {/* ── Modal: Note → Liste (Feature #4) ────────────────────────────── */}
+      <Modal
+        visible={showNoteToList}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowNoteToList(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: "70%" }]}>
+            <Text style={styles.modalTitle}>Ajouter à une liste</Text>
+            <Text style={{ color: colors.text2, fontFamily: FONTS.body, fontSize: 13 }}>
+              Note : <Text style={{ color: colors.text, fontWeight: "700" }}>{noteToListText}</Text>
+            </Text>
+            {availableLists.length === 0 ? (
+              <Text style={{ color: colors.text2, fontFamily: FONTS.body }}>Aucune liste disponible.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 250 }}>
+                {availableLists.map((list) => (
+                  <Pressable
+                    key={list.id}
+                    onPress={() => void addNoteToList(list.id)}
+                    style={styles.pickerItem}
+                    accessibilityLabel={`Ajouter à la liste ${list.name}`}
+                    accessibilityRole="button"
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: list.color }} />
+                      <Text style={styles.pickerItemText}>{list.name}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+            <Pressable onPress={() => setShowNoteToList(false)} style={styles.modalSecondary}>
+              <Text style={styles.modalSecondaryText}>Annuler</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -522,6 +608,17 @@ function makeStyles(
     slotLabel: { color: colors.primary, fontWeight: "800", fontSize: 13, fontFamily: FONTS.bodySemi },
     slotValue: { color: colors.text, marginTop: 4, fontSize: 14, fontFamily: FONTS.body },
     deleteIcon: { color: colors.text3, fontWeight: "800", paddingHorizontal: 8, fontFamily: FONTS.displayBold },
+    noteToListBtn: {
+      marginTop: 6,
+      alignSelf: "flex-start",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.full,
+      backgroundColor: colors.primary + "18",
+      borderWidth: 1,
+      borderColor: colors.primary + "44",
+    },
+    noteToListText: { color: colors.primary, fontSize: 12, fontWeight: "700", fontFamily: FONTS.bodySemi },
     generateBtn: {
       borderRadius: radius.full,
       backgroundColor: colors.primary,
