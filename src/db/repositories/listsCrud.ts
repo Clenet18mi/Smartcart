@@ -1,8 +1,5 @@
 import { getDb } from "../client";
 
-function makeId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
 
 export async function createItem(input: {
   listId: string;
@@ -98,4 +95,38 @@ export async function addIngredientToList(input: {
   profileId?: string | null;
 }) {
   return getOrCreateItemByName(input);
+}
+function makeId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export async function createList(name: string, color = "#1DB954") {
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const id = makeId("list");
+  await db.runAsync("INSERT INTO lists (id, name, color, is_archived, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)", [id, name.trim(), color, now, now]);
+  return id;
+}
+
+export async function updateList(id: string, name: string) {
+  const db = await getDb();
+  await db.runAsync("UPDATE lists SET name = ?, updated_at = ? WHERE id = ?", [name.trim(), new Date().toISOString(), id]);
+}
+
+export async function archiveList(id: string) {
+  const db = await getDb();
+  await db.runAsync("UPDATE lists SET is_archived = 1, updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+}
+
+/** Restaure une liste archivée (Feature 7) */
+export async function restoreList(id: string) {
+  const db = await getDb();
+  await db.runAsync("UPDATE lists SET is_archived = 0, updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+}
+
+/** Supprime définitivement une liste et ses articles (Feature 7) */
+export async function deleteListPermanently(id: string) {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM items WHERE list_id = ?", [id]);
+  await db.runAsync("DELETE FROM lists WHERE id = ?", [id]);
 }

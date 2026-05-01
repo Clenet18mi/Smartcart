@@ -40,3 +40,36 @@ export async function createProfile(name: string, avatar: string, color: string)
   );
   return id;
 }
+
+/**
+ * Supprime un profil et désassigne ses articles (Feature 3).
+ * Si le profil supprimé était actif, active automatiquement le premier restant.
+ */
+export async function deleteProfile(profileId: string) {
+  const db = await getDb();
+
+  // Désassigner les articles de ce profil
+  await db.runAsync(
+    "UPDATE items SET profile_id = NULL, updated_at = ? WHERE profile_id = ?",
+    [new Date().toISOString(), profileId],
+  );
+
+  // Vérifier si c'était le profil actif
+  const activeSetting = await db.getAllAsync<{ value: string }>(
+    "SELECT value FROM settings WHERE key = 'active_profile_id' LIMIT 1",
+  );
+  const wasActive = activeSetting[0]?.value === profileId;
+
+  // Supprimer le profil
+  await db.runAsync("DELETE FROM profiles WHERE id = ?", [profileId]);
+
+  // Si c'était le profil actif, activer le premier profil restant
+  if (wasActive) {
+    const remaining = await db.getAllAsync<{ id: string }>(
+      "SELECT id FROM profiles ORDER BY created_at ASC LIMIT 1",
+    );
+    if (remaining[0]) {
+      await setActiveProfile(remaining[0].id);
+    }
+  }
+}

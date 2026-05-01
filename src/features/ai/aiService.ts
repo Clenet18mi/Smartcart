@@ -46,7 +46,10 @@ export async function validateGeminiKey(apiKey: string) {
 }
 
 export async function categorizeItem(apiKey: string, itemName: string) {
-  const result = await callGemini(apiKey, `Classify the grocery item into a short grocery category. Return only one JSON object like {"category":"Fruits"}. Item: ${itemName}`);
+  const result = await callGemini(
+    apiKey,
+    `Classify the grocery item into a short grocery category. Return only one JSON object like {"category":"Fruits"}. Item: ${itemName}`,
+  );
   const parsed = extractJson(result) as { category?: string };
   return parsed.category?.trim() || "Autre";
 }
@@ -71,4 +74,36 @@ export async function extractRecipeFromUrl(apiKey: string, url: string) {
   ].join("\n");
   const text = await callGemini(apiKey, prompt);
   return extractJson(text) as GeminiRecipeExtraction;
+}
+
+/**
+ * Feature 5 — Assistant culinaire
+ * Propose des recettes à partir d'une liste d'ingrédients saisie librement.
+ */
+export async function askCulinaryAssistant(apiKey: string, ingredients: string): Promise<string> {
+  const prompt = [
+    "Tu es un assistant culinaire francophone expert.",
+    "L'utilisateur a ces ingrédients disponibles :",
+    ingredients,
+    "",
+    "Propose 3 idées de recettes simples qu'il peut préparer avec tout ou partie de ces ingrédients.",
+    "Pour chaque recette : nom, liste d'ingrédients nécessaires (indiquer entre parenthèses ceux qui manquent), et étapes résumées en 2-3 phrases.",
+    "Réponds directement en français, de façon structurée et concise. N'ajoute aucun commentaire introductif.",
+  ].join("\n");
+  return callGemini(apiKey, prompt);
+}
+
+/**
+ * Feature 8 — Suggestions saisonnières
+ * Retourne les fruits, légumes et produits de saison pour un mois donné.
+ */
+export async function askSeasonalSuggestions(apiKey: string, month: string): Promise<string> {
+  const prompt = [
+    `Tu es un expert en alimentation saisonnière en France.`,
+    `Nous sommes en ${month}.`,
+    `Liste les fruits, légumes, poissons et autres produits de saison disponibles en France ce mois-ci.`,
+    `Pour chaque catégorie, donne 4-6 exemples concrets avec une courte idée d'utilisation culinaire.`,
+    `Réponds en français, de façon structurée (par catégorie). Sois concis et pratique.`,
+  ].join("\n");
+  return callGemini(apiKey, prompt);
 }

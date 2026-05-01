@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -14,32 +15,97 @@ import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addIngredientToList } from "@/db/repositories/itemsCrud";
+import { createList } from "@/db/repositories/listsCrud";
 import { createMealPlan, deleteMealPlan } from "@/db/repositories/mealPlansCrud";
 import { getMealPlansByDateRange } from "@/db/repositories/mealPlansRepository";
 import { getIngredientsByRecipeIds } from "@/db/repositories/recipeIngredientsRepository";
-import { getFallbackActiveListId } from "@/db/repositories/activeListRepository";
+import { getFallbackActiveListId, setActiveListId } from "@/db/repositories/activeListRepository";
+import { askCulinaryAssistant } from "@/features/ai/aiService";
+import { useGeminiKey } from "@/features/ai/useGeminiKey";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useRecipes } from "@/features/recipes/useRecipes";
+import { FONTS } from "@/theme/tokens";
 
 import { useMealPlans } from "./useMealPlans";
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+type MergedIngredient = {
+  name: string;
+  quantity: string | null;
+  unit: string | null;
+};
+
+// ── Helper: merge duplicate ingredients (Feature 6) ─────────────────────────
+
+/**
+ * Fusionne les ingrédients identiques (même nom, même unité) en additionnant
+ * leurs quantités numériques. Si les quantités ne sont pas numériques ou si
+ * les unités diffèrent, les entrées sont conservées séparément.
+ */
+function mergeIngredients(
+  raw: { name: string; quantity: string | null; unit: string | null }[],
+): MergedIngredient[] {
+  const map = new Map<string, MergedIngredient>();
+
+  for (const item of raw) {
+    const unit = item.unit?.trim().toLowerCase() ?? "";
+    const key = `${item.name.trim().toLowerCase()}||${unit}`;
+
+    if (map.has(key)) {
+      const existing = map.get(key)!;
+      const existingNum = parseFloat(existing.quantity ?? "");
+      const newNum = parseFloat(item.quantity ?? "");
+
+      if (!isNaN(existingNum) && !isNaN(newNum)) {
+        // Both numeric → add them
+        const sum = existingNum + newNum;
+        existing.quantity = Number.isInteger(sum) ? String(sum) : sum.toFixed(2).replace(/\.?0+$/, "");
+      } else if (item.quantity && !existing.quantity) {
+        existing.quantity = item.quantity;
+      }
+      // Otherwise keep existing as-is
+    } else {
+      map.set(key, {
+        name: item.name.trim(),
+        quantity: item.quantity,
+        unit: item.unit,
+      });
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
 
 export default function CalendarScreen() {
   const theme = useAppTheme();
   const { colors, radius, shadow } = theme;
   const { showToast } = useFeedback();
   const { recipes } = useRecipes();
+  const { key, status } = useGeminiKey();
+  const aiEnabled = status === "valid" && Boolean(key.trim());
 
   const today = new Date().toISOString().slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(today);
+
+  // Plan modal
   const [showPlanModal, setShowPlanModal] = useState(false);
-  const [showWeekModal, setShowWeekModal] = useState(false);
   const [showRecipePicker, setShowRecipePicker] = useState(false);
   const [mealType, setMealType] = useState<"midi" | "soir">("midi");
   const [note, setNote] = useState("");
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
-  const [weekIngredients, setWeekIngredients] = useState<
-    { name: string; quantity: string | null; unit: string | null }[]
-  >([]);
+
+  // Week list modal
+  const [showWeekModal, setShowWeekModal] = useState(false);
+  const [weekIngredients, setWeekIngredients] = useState<MergedIngredient[]>([]);
+
+  // Culinary assistant modal (Feature 5)
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [assistantIngredients, setAssistantIngredients] = useState("");
+  const [assistantAnswer, setAssistantAnswer] = useState("");
+  const [assistantLoading, setAssistantLoading] = useState(false);
 
   const { mealPlans, refresh } = useMealPlans(selectedDate.slice(0, 7));
 
@@ -66,6 +132,8 @@ export default function CalendarScreen() {
     () => recipes.find((r) => r.id === selectedRecipeId)?.name ?? null,
     [recipes, selectedRecipeId],
   );
+
+  // ── Handlers ───────────────────────────────────────────────────────────────
 
   async function savePlan() {
     await createMealPlan({
@@ -94,35 +162,61 @@ export default function CalendarScreen() {
     const recipeIds = plans
       .map((p) => p.recipe_id)
       .filter((v): v is string => Boolean(v));
-    const ingredients = await getIngredientsByRecipeIds(recipeIds);
-    setWeekIngredients(ingredients);
+    const rawIngredients = await getIngredientsByRecipeIds(recipeIds);
+
+    // Feature 6: merge duplicates before showing
+    const merged = mergeIngredients(rawIngredients);
+    setWeekIngredients(merged);
     setShowWeekModal(true);
   }
 
   async function createWeekList() {
-    const activeListId = await getFallbackActiveListId();
-    if (!activeListId) {
-      showToast("Aucune liste active trouvée", "warning");
-      return;
-    }
+    // Create a dedicated new list for the week
+    const weekLabel = `Semaine du ${new Date(selectedDate).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+    const newListId = await createList(weekLabel);
+    await setActiveListId(newListId);
+
     for (const ingredient of weekIngredients) {
       await addIngredientToList({
-        listId: activeListId,
+        listId: newListId,
         name: ingredient.name,
         quantity: ingredient.quantity ?? undefined,
         unit: ingredient.unit ?? undefined,
       });
     }
     setShowWeekModal(false);
-    showToast("Liste de la semaine créée", "success");
+    showToast(`Liste « ${weekLabel} » créée (${weekIngredients.length} articles)`, "success");
   }
 
-  const styles = makeStyles(colors, radius, shadow);
+  // Feature 5: culinary assistant
+  async function askAssistant() {
+    if (!aiEnabled) {
+      showToast("Configurez une clé Gemini dans les Paramètres", "warning");
+      return;
+    }
+    if (!assistantIngredients.trim()) return;
+    setAssistantLoading(true);
+    setAssistantAnswer("");
+    try {
+      const answer = await askCulinaryAssistant(key, assistantIngredients.trim());
+      setAssistantAnswer(answer);
+    } catch {
+      showToast("Impossible de contacter Gemini", "error");
+    } finally {
+      setAssistantLoading(false);
+    }
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   };
+
+  const styles = makeStyles(colors, radius, shadow);
+
+  // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <View style={styles.page}>
@@ -179,9 +273,26 @@ export default function CalendarScreen() {
         <Pressable style={styles.generateBtn} onPress={() => void prepareWeekList()}>
           <Text style={styles.generateText}>📋 Générer la liste de la semaine</Text>
         </Pressable>
+
+        {/* Feature 5: Culinary assistant button */}
+        <Pressable
+          style={[styles.assistantBtn, !aiEnabled && styles.assistantBtnDisabled]}
+          onPress={() => {
+            if (!aiEnabled) {
+              showToast("Configurez une clé Gemini dans les Paramètres", "warning");
+              return;
+            }
+            setAssistantAnswer("");
+            setShowAssistant(true);
+          }}
+        >
+          <Text style={styles.assistantBtnText}>
+            {aiEnabled ? "🤖 Assistant culinaire IA" : "🤖 Assistant IA (clé requise)"}
+          </Text>
+        </Pressable>
       </ScrollView>
 
-      {/* Modal: Plan Meal */}
+      {/* ── Modal: Plan Meal ──────────────────────────────────────────────── */}
       <Modal
         visible={showPlanModal}
         transparent
@@ -207,7 +318,6 @@ export default function CalendarScreen() {
               ))}
             </View>
 
-            {/* Recipe picker */}
             <Pressable
               onPress={() => setShowRecipePicker(true)}
               style={styles.recipePickerBtn}
@@ -237,7 +347,7 @@ export default function CalendarScreen() {
         </View>
       </Modal>
 
-      {/* Modal: Recipe Picker */}
+      {/* ── Modal: Recipe Picker ──────────────────────────────────────────── */}
       <Modal
         visible={showRecipePicker}
         transparent
@@ -273,7 +383,7 @@ export default function CalendarScreen() {
         </View>
       </Modal>
 
-      {/* Modal: Week Ingredients Summary */}
+      {/* ── Modal: Week Ingredients Summary (Feature 6: merged) ───────────── */}
       <Modal
         visible={showWeekModal}
         transparent
@@ -283,6 +393,11 @@ export default function CalendarScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: "75%" }]}>
             <Text style={styles.modalTitle}>Ingrédients de la semaine</Text>
+            {weekIngredients.length > 0 && (
+              <Text style={styles.mergeNote}>
+                {weekIngredients.length} article{weekIngredients.length > 1 ? "s" : ""} (doublons fusionnés)
+              </Text>
+            )}
             {weekIngredients.length === 0 ? (
               <Text style={{ color: colors.text2, marginBottom: 12 }}>
                 Aucun ingrédient trouvé pour cette semaine.
@@ -294,7 +409,9 @@ export default function CalendarScreen() {
                     <Text style={styles.ingredientDot}>•</Text>
                     <Text style={styles.ingredientText}>
                       {ingredient.name}
-                      {ingredient.quantity ? ` — ${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ""}` : ""}
+                      {ingredient.quantity
+                        ? ` — ${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ""}`
+                        : ""}
                     </Text>
                   </View>
                 ))}
@@ -315,9 +432,60 @@ export default function CalendarScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* ── Modal: Culinary Assistant (Feature 5) ────────────────────────── */}
+      <Modal
+        visible={showAssistant}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAssistant(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: "85%" }]}>
+            <Text style={styles.modalTitle}>🤖 Assistant culinaire</Text>
+            <Text style={styles.assistantHint}>
+              Listez les ingrédients disponibles et Gemini vous propose des recettes.
+            </Text>
+
+            <TextInput
+              value={assistantIngredients}
+              onChangeText={setAssistantIngredients}
+              placeholder="Ex : tomates, pâtes, fromage, basilic…"
+              placeholderTextColor={colors.text3}
+              style={[styles.modalInput, styles.modalTextArea]}
+              multiline
+              editable={!assistantLoading}
+            />
+
+            <Pressable
+              onPress={askAssistant}
+              style={[styles.modalPrimary, (!assistantIngredients.trim() || assistantLoading) && { opacity: 0.5 }]}
+              disabled={!assistantIngredients.trim() || assistantLoading}
+            >
+              {assistantLoading ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.modalPrimaryText}>✨ Suggérer des recettes</Text>
+              )}
+            </Pressable>
+
+            {assistantAnswer ? (
+              <ScrollView style={styles.assistantAnswer} showsVerticalScrollIndicator={false}>
+                <Text style={styles.assistantAnswerText}>{assistantAnswer}</Text>
+              </ScrollView>
+            ) : null}
+
+            <Pressable onPress={() => { setShowAssistant(false); setAssistantAnswer(""); }} style={styles.modalSecondary}>
+              <Text style={styles.modalSecondaryText}>Fermer</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
+
+// ── Styles ───────────────────────────────────────────────────────────────────
 
 function makeStyles(
   colors: ReturnType<typeof useAppTheme>["colors"],
@@ -333,14 +501,14 @@ function makeStyles(
       alignItems: "center",
       marginBottom: 12,
     },
-    dayTitle: { fontSize: 15, fontWeight: "800", color: colors.text, flex: 1, textTransform: "capitalize" },
+    dayTitle: { fontSize: 15, fontWeight: "800", color: colors.text, flex: 1, textTransform: "capitalize", fontFamily: FONTS.displaySemi },
     planBtn: {
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: radius.full,
       backgroundColor: colors.primary,
     },
-    planBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+    planBtnText: { color: "#fff", fontWeight: "800", fontSize: 13, fontFamily: FONTS.displaySemi },
     slot: {
       paddingVertical: 12,
       borderTopWidth: 1,
@@ -350,17 +518,29 @@ function makeStyles(
       alignItems: "center",
     },
     slotLeft: { flex: 1 },
-    slotEmpty: { color: colors.text2, fontStyle: "italic" },
-    slotLabel: { color: colors.primary, fontWeight: "800", fontSize: 13 },
-    slotValue: { color: colors.text, marginTop: 4, fontSize: 14 },
-    deleteIcon: { color: colors.text3, fontWeight: "800", paddingHorizontal: 8 },
+    slotEmpty: { color: colors.text2, fontStyle: "italic", fontFamily: FONTS.body },
+    slotLabel: { color: colors.primary, fontWeight: "800", fontSize: 13, fontFamily: FONTS.bodySemi },
+    slotValue: { color: colors.text, marginTop: 4, fontSize: 14, fontFamily: FONTS.body },
+    deleteIcon: { color: colors.text3, fontWeight: "800", paddingHorizontal: 8, fontFamily: FONTS.displayBold },
     generateBtn: {
       borderRadius: radius.full,
       backgroundColor: colors.primary,
       paddingVertical: 15,
       alignItems: "center",
     },
-    generateText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+    generateText: { color: "#fff", fontWeight: "800", fontSize: 15, fontFamily: FONTS.displaySemi },
+    assistantBtn: {
+      borderRadius: radius.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      paddingVertical: 15,
+      alignItems: "center",
+    },
+    assistantBtnDisabled: { borderColor: colors.border, opacity: 0.6 },
+    assistantBtnText: { color: colors.primary, fontWeight: "800", fontSize: 15, fontFamily: FONTS.displaySemi },
+    mergeNote: { color: colors.text3, fontSize: 12, marginBottom: 4, fontFamily: FONTS.body },
+    // Modals
     modalBackdrop: {
       flex: 1,
       backgroundColor: "rgba(10,37,64,0.4)",
@@ -376,8 +556,8 @@ function makeStyles(
       gap: 12,
       ...shadow.md,
     },
-    modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
-    modalDate: { color: colors.text2, marginTop: -6, textTransform: "capitalize" },
+    modalTitle: { fontSize: 18, fontWeight: "800", color: colors.text, fontFamily: FONTS.displayBold },
+    modalDate: { color: colors.text2, marginTop: -6, textTransform: "capitalize", fontFamily: FONTS.body },
     toggleRow: { flexDirection: "row", gap: 8 },
     toggleChip: {
       flex: 1,
@@ -387,7 +567,7 @@ function makeStyles(
       alignItems: "center",
     },
     toggleChipActive: { backgroundColor: colors.primary },
-    toggleText: { color: colors.text, fontWeight: "800" },
+    toggleText: { color: colors.text, fontWeight: "800", fontFamily: FONTS.displaySemi },
     toggleTextActive: { color: "#fff" },
     recipePickerBtn: {
       minHeight: 48,
@@ -400,8 +580,8 @@ function makeStyles(
       alignItems: "center",
       justifyContent: "space-between",
     },
-    recipePickerPlaceholder: { color: colors.text3, fontSize: 15 },
-    recipePickerSelected: { color: colors.text, fontWeight: "700", fontSize: 15, flex: 1 },
+    recipePickerPlaceholder: { color: colors.text3, fontSize: 15, fontFamily: FONTS.body },
+    recipePickerSelected: { color: colors.text, fontWeight: "700", fontSize: 15, flex: 1, fontFamily: FONTS.bodySemi },
     recipePickerArrow: { color: colors.text3, fontSize: 22 },
     modalInput: {
       minHeight: 48,
@@ -412,7 +592,9 @@ function makeStyles(
       paddingHorizontal: 14,
       color: colors.text,
       fontSize: 15,
+      fontFamily: FONTS.body,
     },
+    modalTextArea: { minHeight: 80, textAlignVertical: "top", paddingTop: 12 },
     modalActions: { flexDirection: "row", gap: 10 },
     modalSecondary: {
       flex: 1,
@@ -421,7 +603,7 @@ function makeStyles(
       backgroundColor: colors.surface3,
       alignItems: "center",
     },
-    modalSecondaryText: { color: colors.text, fontWeight: "800" },
+    modalSecondaryText: { color: colors.text, fontWeight: "800", fontFamily: FONTS.displaySemi },
     modalPrimary: {
       flex: 1,
       paddingVertical: 13,
@@ -429,7 +611,7 @@ function makeStyles(
       backgroundColor: colors.primary,
       alignItems: "center",
     },
-    modalPrimaryText: { color: "#fff", fontWeight: "800" },
+    modalPrimaryText: { color: "#fff", fontWeight: "800", fontFamily: FONTS.displaySemi },
     pickerItem: {
       paddingVertical: 14,
       paddingHorizontal: 4,
@@ -437,9 +619,17 @@ function makeStyles(
       borderBottomColor: colors.border,
     },
     pickerItemActive: { backgroundColor: colors.primary + "11" },
-    pickerItemText: { color: colors.text, fontWeight: "600", fontSize: 15 },
+    pickerItemText: { color: colors.text, fontWeight: "600", fontSize: 15, fontFamily: FONTS.body },
     ingredientRow: { flexDirection: "row", gap: 8, paddingVertical: 4 },
-    ingredientDot: { color: colors.primary, fontWeight: "800" },
-    ingredientText: { color: colors.text, flex: 1 },
+    ingredientDot: { color: colors.primary, fontWeight: "800", fontFamily: FONTS.displayBold },
+    ingredientText: { color: colors.text, flex: 1, fontFamily: FONTS.body },
+    assistantHint: { color: colors.text2, fontSize: 13, lineHeight: 18, fontFamily: FONTS.body },
+    assistantAnswer: {
+      maxHeight: 260,
+      backgroundColor: colors.surface2,
+      borderRadius: radius.md,
+      padding: 12,
+    },
+    assistantAnswerText: { color: colors.text, lineHeight: 22, fontSize: 14, fontFamily: FONTS.body },
   });
 }
