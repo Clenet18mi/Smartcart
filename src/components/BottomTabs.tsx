@@ -47,6 +47,10 @@ export function BottomTabs({ state, descriptors, navigation }: any) {
             key={route.key}
             onPress={() => navigation.navigate(route.name)}
             style={[styles.tab, focused && styles.tabActive]}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: focused }}
+            accessibilityHint={`Naviguer vers ${tab.label}`}
           >
             <View style={styles.iconWrap}>
               <Text style={[styles.icon, focused && styles.iconActive]}>{tab.icon}</Text>

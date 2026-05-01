@@ -1,12 +1,3 @@
-/**
- * SettingsScreen.tsx
- *
- * Nouvelles fonctionnalités ajoutées :
- *  - Feature 3 : Création et suppression de profils depuis l'UI
- *  - Feature 7 : Consultation et restauration des listes archivées
- *  - Feature 8 : Suggestions saisonnières IA (appel Gemini)
- */
-
 import { useMemo, useState, useEffect } from "react";
 import {
   ActivityIndicator,
@@ -35,6 +26,7 @@ import { restoreList, deleteListPermanently } from "@/db/repositories/listsCrud"
 import { createProfile, deleteProfile } from "@/db/repositories/profilesRepository";
 import { askSeasonalSuggestions } from "@/features/ai/aiService";
 import { getSetting, setSetting } from "@/db/repositories/settingsRepository";
+import { ExportPartialModal } from "@/components/ExportPartialModal";
 
 // ── Avatar options for profile creation ──────────────────────────────────────
 

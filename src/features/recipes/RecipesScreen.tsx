@@ -229,10 +229,10 @@ export default function RecipesScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Mes recettes ({filtered.length})</Text>
           <View style={styles.addButtons}>
-            <Pressable style={styles.addBtn} onPress={() => openAdd("url")}>
+            <Pressable style={styles.addBtn} onPress={() => openAdd("url")} accessibilityRole="button" accessibilityLabel="Ajouter une recette par URL">
               <Text style={styles.addBtnText}>🔗 URL</Text>
             </Pressable>
-            <Pressable style={styles.addBtnPrimary} onPress={() => openAdd("manual")}>
+            <Pressable style={styles.addBtnPrimary} onPress={() => openAdd("manual")} accessibilityRole="button" accessibilityLabel="Ajouter une recette manuellement">
               <Text style={styles.addBtnPrimaryText}>+ Ajouter</Text>
             </Pressable>
           </View>
@@ -249,6 +249,8 @@ export default function RecipesScreen() {
                 key={recipe.id}
                 onPress={() => void openDetail(recipe.id)}
                 style={[styles.gridCard, { width: cardWidth }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Voir la recette ${recipe.name}`}
               >
                 <View style={styles.recipePlaceholderImage}>
                   <Text style={styles.recipePlaceholderEmoji}>🍽️</Text>
@@ -267,6 +269,8 @@ export default function RecipesScreen() {
                       onPress={() => void quickAddToList(recipe.id)}
                       style={styles.quickAddBtn}
                       hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ajouter les ingrédients de ${recipe.name} à la liste`}
                     >
                       <Text style={styles.quickAddBtnText}>+</Text>
                     </Pressable>
@@ -289,6 +293,9 @@ export default function RecipesScreen() {
             <Pressable
               style={[styles.segmentBtn, addMode === "manual" && styles.segmentBtnActive]}
               onPress={() => setAddMode("manual")}
+              accessibilityRole="tab"
+              accessibilityLabel="Saisie manuelle"
+              accessibilityState={{ selected: addMode === "manual" }}
             >
               <Text style={[styles.segmentText, addMode === "manual" && styles.segmentTextActive]}>
                 Manuel
@@ -297,6 +304,9 @@ export default function RecipesScreen() {
             <Pressable
               style={[styles.segmentBtn, addMode === "url" && styles.segmentBtnActive]}
               onPress={() => setAddMode("url")}
+              accessibilityRole="tab"
+              accessibilityLabel="Ajouter par URL"
+              accessibilityState={{ selected: addMode === "url" }}
             >
               <Text style={[styles.segmentText, addMode === "url" && styles.segmentTextActive]}>
                 Par URL
@@ -353,10 +363,10 @@ export default function RecipesScreen() {
                 />
               </View>
               <View style={styles.modalActions}>
-                <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}>
+                <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary} accessibilityRole="button" accessibilityLabel="Annuler">
                   <Text style={styles.modalSecondaryText}>Annuler</Text>
                 </Pressable>
-                <Pressable onPress={createNewRecipe} style={styles.modalPrimary}>
+                <Pressable onPress={createNewRecipe} style={styles.modalPrimary} accessibilityRole="button" accessibilityLabel="Créer la recette">
                   <Text style={styles.modalPrimaryText}>Créer</Text>
                 </Pressable>
               </View>
@@ -379,13 +389,16 @@ export default function RecipesScreen() {
                 keyboardType="url"
               />
               <View style={styles.modalActions}>
-                <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}>
+                <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary} accessibilityRole="button" accessibilityLabel="Annuler">
                   <Text style={styles.modalSecondaryText}>Annuler</Text>
                 </Pressable>
                 <Pressable
                   onPress={importFromUrl}
                   style={[styles.modalPrimary, !aiEnabled && styles.disabledBtn]}
                   disabled={!aiEnabled}
+                  accessibilityRole="button"
+                  accessibilityLabel="Importer la recette depuis l'URL"
+                  accessibilityState={{ disabled: !aiEnabled }}
                 >
                   <Text style={styles.modalPrimaryText}>Importer</Text>
                 </Pressable>
@@ -433,10 +446,10 @@ export default function RecipesScreen() {
           ) : null}
 
           <View style={styles.modalActions}>
-            <Pressable onPress={() => setShowDeleteConfirm(true)} style={styles.modalDanger}>
+            <Pressable onPress={() => setShowDeleteConfirm(true)} style={styles.modalDanger} accessibilityRole="button" accessibilityLabel="Supprimer la recette">
               <Text style={styles.modalDangerText}>🗑️</Text>
             </Pressable>
-            <Pressable onPress={addIngredientsToList} style={[styles.modalPrimary, { flex: 3 }]}>
+            <Pressable onPress={addIngredientsToList} style={[styles.modalPrimary, { flex: 3 }]} accessibilityRole="button" accessibilityLabel="Ajouter les ingrédients à la liste active">
               <Text style={styles.modalPrimaryText}>+ Ajouter à la liste</Text>
             </Pressable>
           </View>
@@ -454,10 +467,10 @@ export default function RecipesScreen() {
             « {selectedRecipe?.name} » sera définitivement supprimée.
           </Text>
           <View style={styles.modalActions}>
-            <Pressable onPress={() => setShowDeleteConfirm(false)} style={styles.modalSecondary}>
+            <Pressable onPress={() => setShowDeleteConfirm(false)} style={styles.modalSecondary} accessibilityRole="button" accessibilityLabel="Annuler la suppression">
               <Text style={styles.modalSecondaryText}>Annuler</Text>
             </Pressable>
-            <Pressable onPress={doDeleteRecipe} style={[styles.modalPrimary, { backgroundColor: colors.error }]}>
+            <Pressable onPress={doDeleteRecipe} style={[styles.modalPrimary, { backgroundColor: colors.error }]} accessibilityRole="button" accessibilityLabel="Confirmer la suppression de la recette">
               <Text style={styles.modalPrimaryText}>Supprimer</Text>
             </Pressable>
           </View>
