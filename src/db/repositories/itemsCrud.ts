@@ -22,14 +22,16 @@ export async function createItem(input: {
   return id;
 }
 
-export async function toggleItemChecked(id: string, checked: boolean) {
+export async function updateItemProfile(id: string, profileId: string) {
   const db = await getDb();
-  await db.runAsync("UPDATE items SET checked = ?, updated_at = ? WHERE id = ?", [
-    checked ? 1 : 0,
-    new Date().toISOString(),
-    id,
-  ]);
+  await db.runAsync("UPDATE items SET profile_id = ?, updated_at = ? WHERE id = ?", [profileId, new Date().toISOString(), id]);
 }
+
+export async function deleteItem(id: string) {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM items WHERE id = ?", [id]);
+}
+
 
 export async function updateItem(
   id: string,
