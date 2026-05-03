@@ -78,4 +78,25 @@ CREATE TABLE IF NOT EXISTS meal_plans (
   updated_at TEXT NOT NULL,
   FOREIGN KEY(recipe_id) REFERENCES recipes(id) ON DELETE SET NULL
 );
+
+CREATE VIRTUAL TABLE IF NOT EXISTS recipes_fts USING fts5(
+  id,
+  name,
+  instructions,
+  content='recipes',
+  content_rowid='id'
+);
+
+CREATE TRIGGER IF NOT EXISTS recipes_ai AFTER INSERT ON recipes BEGIN
+  INSERT INTO recipes_fts(id, name, instructions) VALUES (new.id, new.name, new.instructions);
+END;
+
+CREATE TRIGGER IF NOT EXISTS recipes_ad AFTER DELETE ON recipes BEGIN
+  INSERT INTO recipes_fts(recipes_fts, id, name, instructions) VALUES('delete', old.id, old.name, old.instructions);
+END;
+
+CREATE TRIGGER IF NOT EXISTS recipes_au AFTER UPDATE ON recipes BEGIN
+  INSERT INTO recipes_fts(recipes_fts, id, name, instructions) VALUES('delete', old.id, old.name, old.instructions);
+  INSERT INTO recipes_fts(id, name, instructions) VALUES (new.id, new.name, new.instructions);
+END;
 `;

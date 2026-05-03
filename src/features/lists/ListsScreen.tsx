@@ -25,8 +25,9 @@ import {
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
+import { SheetModal } from "@/components/SheetModal";
 import { EmptyState } from "@/components/EmptyState";
-import { NoApiKeyModal } from "@/components/NoApiKeyModal";
+import { NoApiKeyModal } from "@/features/ai/Noapikeymodal";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { getFallbackActiveListId, setActiveListId } from "@/db/repositories/activeListRepository";
@@ -316,15 +317,15 @@ export default function ListsScreen() {
                   style={[styles.itemRow, item.checked ? styles.itemRowChecked : undefined]}
                   accessibilityLabel={`${item.name}${item.quantity ? `, ${item.quantity}${item.unit ? " " + item.unit : ""}` : ""}${item.checked ? ", coché" : ""}`}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: item.checked }}
+                  accessibilityState={{ checked: !!item.checked }}
                   accessibilityHint="Appuyer pour cocher, maintenir pour les options"
                 >
-                  <View style={[styles.checkbox, item.checked && styles.checkboxChecked]}>
+                  <View style={[styles.checkbox, item.checked ? styles.checkboxChecked : undefined]}>
                     {item.checked ? <Text style={styles.checkmark}>✓</Text> : null}
                   </View>
                   <View style={styles.itemText}>
                     <View style={styles.itemHeader}>
-                      <Text style={[styles.itemName, item.checked && styles.itemNameChecked]}>
+                      <Text style={[styles.itemName, item.checked ? styles.itemNameChecked : undefined]}>
                         {item.name}
                       </Text>
                       {item.category_label && (
@@ -398,138 +399,126 @@ export default function ListsScreen() {
       </Pressable>
 
       {/* ── Modal: New List ──────────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showAdd}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAdd(false)}
+        title="Nouvelle liste"
+        onClose={() => setShowAdd(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Nouvelle liste</Text>
-            <TextInput
-              value={newListName}
-              onChangeText={setNewListName}
-              placeholder="Ex : Courses semaine"
-              style={styles.modalInput}
-              placeholderTextColor={colors.text3}
-              autoFocus
-            />
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable onPress={submitList} style={styles.modalPrimary}>
-                <Text style={styles.modalPrimaryText}>Créer</Text>
-              </Pressable>
-            </View>
-          </View>
+        <TextInput
+          value={newListName}
+          onChangeText={setNewListName}
+          placeholder="Ex : Courses semaine"
+          style={styles.modalInput}
+          placeholderTextColor={colors.text3}
+          autoFocus
+        />
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowAdd(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable onPress={submitList} style={styles.modalPrimary}>
+            <Text style={styles.modalPrimaryText}>Créer</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* ── Modal: Add Item ──────────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showAddItem}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAddItem(false)}
+        title="Ajouter un article"
+        onClose={() => setShowAddItem(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalTitleRow}>
-              <Text style={styles.modalTitle}>Ajouter un article</Text>
-              {aiEnabled ? (
-                <View style={styles.aiChip}>
-                  <Text style={styles.aiChipText}>✨ IA</Text>
-                </View>
-              ) : (
-                <Pressable onPress={() => setShowNoApiKey(true)} style={styles.aiChipOff}>
-                  <Text style={styles.aiChipOffText}>IA désactivée</Text>
-                </Pressable>
-              )}
+        <View style={styles.modalTitleRow}>
+          {aiEnabled ? (
+            <View style={styles.aiChip}>
+              <Text style={styles.aiChipText}>✨ IA</Text>
             </View>
-
-            <TextInput
-              value={newItemName}
-              onChangeText={setNewItemName}
-              placeholder="Ex : Tomates cerise"
-              style={styles.modalInput}
-              placeholderTextColor={colors.text3}
-              autoFocus
-            />
-            <View style={styles.modalRow}>
-              <TextInput
-                value={newItemQty}
-                onChangeText={setNewItemQty}
-                placeholder="Qté"
-                keyboardType="numeric"
-                style={[styles.modalInput, styles.modalHalf]}
-                placeholderTextColor={colors.text3}
-              />
-              <TextInput
-                value={newItemUnit}
-                onChangeText={setNewItemUnit}
-                placeholder="Unité (kg, L…)"
-                style={[styles.modalInput, styles.modalHalf]}
-                placeholderTextColor={colors.text3}
-              />
-            </View>
-
-            {/* Member assignment */}
-            {profiles.length > 0 && (
-              <View style={styles.profilePickerWrap}>
-                <Text style={styles.profilePickerLabel}>Assigner à</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profilePickerScroll}>
-                  <Pressable
-                    style={[
-                      styles.profileChip,
-                      newItemProfileId === null && styles.profileChipActive,
-                    ]}
-                    onPress={() => setNewItemProfileId(null)}
-                  >
-                    <Text style={styles.profileChipAvatar}>—</Text>
-                    <Text style={styles.profileChipName}>Tous</Text>
-                  </Pressable>
-                  {profiles.map((p) => (
-                    <Pressable
-                      key={p.id}
-                      style={[
-                        styles.profileChip,
-                        newItemProfileId === p.id && styles.profileChipActive,
-                      ]}
-                      onPress={() => setNewItemProfileId(p.id)}
-                    >
-                      <Text style={styles.profileChipAvatar}>{p.avatar}</Text>
-                      <Text style={styles.profileChipName}>{p.name}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => { setShowAddItem(false); }}
-                style={styles.modalSecondary}
-                disabled={addingItem}
-              >
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable
-                onPress={submitItem}
-                style={[styles.modalPrimary, addingItem && { opacity: 0.75 }]}
-                disabled={addingItem}
-              >
-                {addingItem ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalPrimaryText}>Ajouter</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
+          ) : (
+            <Pressable onPress={() => setShowNoApiKey(true)} style={styles.aiChipOff}>
+              <Text style={styles.aiChipOffText}>IA désactivée</Text>
+            </Pressable>
+          )}
         </View>
-      </Modal>
+
+        <TextInput
+          value={newItemName}
+          onChangeText={setNewItemName}
+          placeholder="Ex : Tomates cerise"
+          style={styles.modalInput}
+          placeholderTextColor={colors.text3}
+          autoFocus
+        />
+        <View style={styles.modalRow}>
+          <TextInput
+            value={newItemQty}
+            onChangeText={setNewItemQty}
+            placeholder="Qté"
+            keyboardType="numeric"
+            style={[styles.modalInput, styles.modalHalf]}
+            placeholderTextColor={colors.text3}
+          />
+          <TextInput
+            value={newItemUnit}
+            onChangeText={setNewItemUnit}
+            placeholder="Unité (kg, L…)"
+            style={[styles.modalInput, styles.modalHalf]}
+            placeholderTextColor={colors.text3}
+          />
+        </View>
+
+        {/* Member assignment */}
+        {profiles.length > 0 && (
+          <View style={styles.profilePickerWrap}>
+            <Text style={styles.profilePickerLabel}>Assigner à</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profilePickerScroll}>
+              <Pressable
+                style={[
+                  styles.profileChip,
+                  newItemProfileId === null && styles.profileChipActive,
+                ]}
+                onPress={() => setNewItemProfileId(null)}
+              >
+                <Text style={styles.profileChipAvatar}>—</Text>
+                <Text style={styles.profileChipName}>Tous</Text>
+              </Pressable>
+              {profiles.map((p) => (
+                <Pressable
+                  key={p.id}
+                  style={[
+                    styles.profileChip,
+                    newItemProfileId === p.id && styles.profileChipActive,
+                  ]}
+                  onPress={() => setNewItemProfileId(p.id)}
+                >
+                  <Text style={styles.profileChipAvatar}>{p.avatar}</Text>
+                  <Text style={styles.profileChipName}>{p.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={styles.modalActions}>
+          <Pressable
+            onPress={() => { setShowAddItem(false); }}
+            style={styles.modalSecondary}
+            disabled={addingItem}
+          >
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable
+            onPress={submitItem}
+            style={[styles.modalPrimary, addingItem && { opacity: 0.75 }]}
+            disabled={addingItem}
+          >
+            {addingItem ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.modalPrimaryText}>Ajouter</Text>
+            )}
+          </Pressable>
+        </View>
+      </SheetModal>
 
       {/* ── Modal: Context Menu ──────────────────────────────────────────── */}
       <Modal
@@ -561,146 +550,128 @@ export default function ListsScreen() {
       </Modal>
 
       {/* ── Modal: Edit Item ─────────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showEditItem}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowEditItem(false)}
+        title="Modifier l'article"
+        onClose={() => setShowEditItem(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Modifier l'article</Text>
-            <TextInput
-              value={editName}
-              onChangeText={setEditName}
-              placeholder="Nom"
-              style={styles.modalInput}
-              placeholderTextColor={colors.text3}
-              autoFocus
-            />
-            <View style={styles.modalRow}>
-              <TextInput
-                value={editQty}
-                onChangeText={setEditQty}
-                placeholder="Qté"
-                keyboardType="numeric"
-                style={[styles.modalInput, styles.modalHalf]}
-                placeholderTextColor={colors.text3}
-              />
-              <TextInput
-                value={editUnit}
-                onChangeText={setEditUnit}
-                placeholder="Unité"
-                style={[styles.modalInput, styles.modalHalf]}
-                placeholderTextColor={colors.text3}
-              />
-            </View>
-
-            {/* Member assignment in edit */}
-            {profiles.length > 0 && (
-              <View style={styles.profilePickerWrap}>
-                <Text style={styles.profilePickerLabel}>Assigner à</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profilePickerScroll}>
-                  <Pressable
-                    style={[
-                      styles.profileChip,
-                      editProfileId === null && styles.profileChipActive,
-                    ]}
-                    onPress={() => setEditProfileId(null)}
-                  >
-                    <Text style={styles.profileChipAvatar}>—</Text>
-                    <Text style={styles.profileChipName}>Tous</Text>
-                  </Pressable>
-                  {profiles.map((p) => (
-                    <Pressable
-                      key={p.id}
-                      style={[
-                        styles.profileChip,
-                        editProfileId === p.id && styles.profileChipActive,
-                      ]}
-                      onPress={() => setEditProfileId(p.id)}
-                    >
-                      <Text style={styles.profileChipAvatar}>{p.avatar}</Text>
-                      <Text style={styles.profileChipName}>{p.name}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowEditItem(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable onPress={submitEdit} style={styles.modalPrimary}>
-                <Text style={styles.modalPrimaryText}>Enregistrer</Text>
-              </Pressable>
-            </View>
-          </View>
+        <TextInput
+          value={editName}
+          onChangeText={setEditName}
+          placeholder="Nom"
+          style={styles.modalInput}
+          placeholderTextColor={colors.text3}
+          autoFocus
+        />
+        <View style={styles.modalRow}>
+          <TextInput
+            value={editQty}
+            onChangeText={setEditQty}
+            placeholder="Qté"
+            keyboardType="numeric"
+            style={[styles.modalInput, styles.modalHalf]}
+            placeholderTextColor={colors.text3}
+          />
+          <TextInput
+            value={editUnit}
+            onChangeText={setEditUnit}
+            placeholder="Unité"
+            style={[styles.modalInput, styles.modalHalf]}
+            placeholderTextColor={colors.text3}
+          />
         </View>
-      </Modal>
+
+        {/* Member assignment in edit */}
+        {profiles.length > 0 && (
+          <View style={styles.profilePickerWrap}>
+            <Text style={styles.profilePickerLabel}>Assigner à</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.profilePickerScroll}>
+              <Pressable
+                style={[
+                  styles.profileChip,
+                  editProfileId === null && styles.profileChipActive,
+                ]}
+                onPress={() => setEditProfileId(null)}
+              >
+                <Text style={styles.profileChipAvatar}>—</Text>
+                <Text style={styles.profileChipName}>Tous</Text>
+              </Pressable>
+              {profiles.map((p) => (
+                <Pressable
+                  key={p.id}
+                  style={[
+                    styles.profileChip,
+                    editProfileId === p.id && styles.profileChipActive,
+                  ]}
+                  onPress={() => setEditProfileId(p.id)}
+                >
+                  <Text style={styles.profileChipAvatar}>{p.avatar}</Text>
+                  <Text style={styles.profileChipName}>{p.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowEditItem(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable onPress={submitEdit} style={styles.modalPrimary}>
+            <Text style={styles.modalPrimaryText}>Enregistrer</Text>
+          </Pressable>
+        </View>
+      </SheetModal>
 
       {/* ── Modal: Assign ────────────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showAssign}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAssign(false)}
+        title={`Assigner « ${contextTarget?.name} »`}
+        onClose={() => setShowAssign(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowAssign(false)}>
-          <View style={styles.contextCard}>
-            <Text style={styles.contextTitle}>Assigner « {contextTarget?.name} »</Text>
-            <Pressable style={styles.contextItem} onPress={() => void submitAssign(null)}>
-              <Text style={styles.contextItemText}>— Aucun membre</Text>
-            </Pressable>
-            {profiles.map((p) => (
-              <View key={p.id}>
-                <View style={styles.contextDivider} />
-                <Pressable
-                  style={[
-                    styles.contextItem,
-                    contextTarget?.profileId === p.id && { backgroundColor: colors.primary + "18" },
-                  ]}
-                  onPress={() => void submitAssign(p.id)}
-                >
-                  <Text style={styles.contextItemText}>
-                    {p.avatar} {p.name}
-                    {contextTarget?.profileId === p.id ? " ✓" : ""}
-                  </Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
+        <Pressable style={styles.contextItem} onPress={() => void submitAssign(null)}>
+          <Text style={styles.contextItemText}>— Aucun membre</Text>
         </Pressable>
-      </Modal>
+        {profiles.map((p) => (
+          <View key={p.id}>
+            <View style={styles.contextDivider} />
+            <Pressable
+              style={[
+                styles.contextItem,
+                contextTarget?.profileId === p.id && { backgroundColor: colors.primary + "18" },
+              ]}
+              onPress={() => void submitAssign(p.id)}
+            >
+              <Text style={styles.contextItemText}>
+                {p.avatar} {p.name}
+                {contextTarget?.profileId === p.id ? " ✓" : ""}
+              </Text>
+            </Pressable>
+          </View>
+        ))}
+      </SheetModal>
 
       {/* ── Modal: Delete Confirmation ───────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showDeleteConfirm}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDeleteConfirm(false)}
+        title="Supprimer l'article ?"
+        onClose={() => setShowDeleteConfirm(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Supprimer l'article ?</Text>
-            <Text style={styles.modalDesc}>
-              « {contextTarget?.name} » sera définitivement supprimé de la liste.
-            </Text>
-            <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => setShowDeleteConfirm(false)}
-                style={styles.modalSecondary}
-              >
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable onPress={doDelete} style={styles.modalDanger}>
-                <Text style={styles.modalPrimaryText}>Supprimer</Text>
-              </Pressable>
-            </View>
-          </View>
+        <Text style={styles.modalDesc}>
+          « {contextTarget?.name} » sera définitivement supprimé de la liste.
+        </Text>
+        <View style={styles.modalActions}>
+          <Pressable
+            onPress={() => setShowDeleteConfirm(false)}
+            style={styles.modalSecondary}
+          >
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable onPress={doDelete} style={styles.modalDanger}>
+            <Text style={styles.modalPrimaryText}>Supprimer</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* ── Modal: No API Key ────────────────────────────────────────────── */}
       <NoApiKeyModal visible={showNoApiKey} onClose={() => setShowNoApiKey(false)} />

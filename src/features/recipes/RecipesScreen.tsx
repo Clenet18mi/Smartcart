@@ -25,11 +25,14 @@ import {
 import { getRecipeById, type RecipeRecord } from "@/db/repositories/recipesRepository";
 import { extractRecipeFromUrl } from "@/features/ai/aiService";
 import { useGeminiKey } from "@/features/ai/useGeminiKey";
-import { useAppTheme } from "@/theme/ThemeProvider";
-
 import { useRecipes } from "./useRecipes";
+import { useAppTheme } from "@/theme/ThemeProvider";
+import { pickAndSaveImage, type LocalImage } from "@/services/media/MediaService";
+import * as FileSystem from 'expo-file-system';
 
 type AddMode = "manual" | "url";
+
+// ... [existing imports]
 
 export default function RecipesScreen() {
   const theme = useAppTheme();
@@ -55,10 +58,11 @@ export default function RecipesScreen() {
   const [ingredientName, setIngredientName] = useState("");
   const [ingredientQty, setIngredientQty] = useState("");
   const [ingredientUnit, setIngredientUnit] = useState("");
+  const [recipeImage, setRecipeImage] = useState<LocalImage | null>(null);
 
   // URL form
   const [recipeUrl, setRecipeUrl] = useState("");
-
+  
   const aiEnabled = status === "valid" && Boolean(key.trim());
 
   const filtered = useMemo(() => {
@@ -77,13 +81,30 @@ export default function RecipesScreen() {
     setShowAdd(true);
   }
 
+  async function handlePickImage() {
+    const img = await pickAndSaveImage();
+    if (img) setRecipeImage(img);
+  }
+
+  function resetManualForm() {
+    setRecipeName("");
+    setRecipeCategory("Plat");
+    setRecipeInstructions("");
+    setIngredientName("");
+    setIngredientQty("");
+    setIngredientUnit("");
+    setRecipeImage(null);
+  }
+
   async function createNewRecipe() {
     if (!recipeName.trim()) return;
     const id = await createRecipe({
       name: recipeName,
       category: recipeCategory,
       instructions: recipeInstructions,
+      imageUri: recipeImage?.name,
     });
+
     if (ingredientName.trim()) {
       await addRecipeIngredient({
         recipeId: id,
@@ -97,15 +118,6 @@ export default function RecipesScreen() {
     setShowAdd(false);
     await refresh();
     showToast("Recette ajoutée", "success");
-  }
-
-  function resetManualForm() {
-    setRecipeName("");
-    setRecipeCategory("Plat");
-    setRecipeInstructions("");
-    setIngredientName("");
-    setIngredientQty("");
-    setIngredientUnit("");
   }
 
   async function openDetail(recipeId: string) {
@@ -339,6 +351,11 @@ export default function RecipesScreen() {
                 placeholderTextColor={colors.text3}
               />
               <Text style={styles.modalSubTitle}>Premier ingrédient</Text>
+              <Pressable style={styles.imagePicker} onPress={handlePickImage}>
+                <Text style={styles.imagePickerText}>
+                  {recipeImage ? "📸 Photo sélectionnée" : "🖼️ Ajouter une photo"}
+                </Text>
+              </Pressable>
               <TextInput
                 value={ingredientName}
                 onChangeText={setIngredientName}
@@ -559,6 +576,16 @@ function makeStyles(
       justifyContent: "center",
     },
     quickAddBtnText: { color: "#fff", fontWeight: "800", fontSize: 14, lineHeight: 14 },
+    imagePicker: {
+      paddingVertical: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface2,
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    imagePickerText: { color: colors.text, fontWeight: "600" },
     modalInput: {
       minHeight: 48,
       borderRadius: radius.md,

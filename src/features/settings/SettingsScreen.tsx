@@ -26,7 +26,7 @@ import { restoreList, deleteListPermanently } from "@/db/repositories/listsCrud"
 import { createProfile, deleteProfile } from "@/db/repositories/profilesRepository";
 import { askSeasonalSuggestions } from "@/features/ai/aiService";
 import { getSetting, setSetting } from "@/db/repositories/settingsRepository";
-import { ExportPartialModal } from "@/components/ExportPartialModal";
+import { ExportPartialModal } from "@/components/ExportPartialModel";
 
 // ── Avatar options for profile creation ──────────────────────────────────────
 
@@ -377,95 +377,82 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* ── Modal: Add Profile (Feature 3) ──────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showAddProfile}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAddProfile(false)}
+        title="Nouveau profil"
+        onClose={() => setShowAddProfile(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Nouveau profil</Text>
+        <TextInput
+          value={newProfileName}
+          onChangeText={setNewProfileName}
+          placeholder="Prénom ou surnom"
+          placeholderTextColor={colors.text3}
+          style={styles.modalInput}
+          autoFocus
+        />
 
-            <TextInput
-              value={newProfileName}
-              onChangeText={setNewProfileName}
-              placeholder="Prénom ou surnom"
-              placeholderTextColor={colors.text3}
-              style={styles.modalInput}
-              autoFocus
+        <Text style={styles.pickerLabel}>Avatar</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.avatarScroll}>
+          {AVATAR_OPTIONS.map((emoji) => (
+            <Pressable
+              key={emoji}
+              onPress={() => setNewProfileAvatar(emoji)}
+              style={[styles.avatarOption, newProfileAvatar === emoji && styles.avatarOptionActive]}
+            >
+              <Text style={styles.avatarEmoji}>{emoji}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <Text style={styles.pickerLabel}>Couleur</Text>
+        <View style={styles.colorRow}>
+          {COLOR_OPTIONS.map((color) => (
+            <Pressable
+              key={color}
+              onPress={() => setNewProfileColor(color)}
+              style={[
+                styles.colorSwatch,
+                { backgroundColor: color },
+                newProfileColor === color && styles.colorSwatchActive,
+              ]}
             />
-
-            <Text style={styles.pickerLabel}>Avatar</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.avatarScroll}>
-              {AVATAR_OPTIONS.map((emoji) => (
-                <Pressable
-                  key={emoji}
-                  onPress={() => setNewProfileAvatar(emoji)}
-                  style={[styles.avatarOption, newProfileAvatar === emoji && styles.avatarOptionActive]}
-                >
-                  <Text style={styles.avatarEmoji}>{emoji}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <Text style={styles.pickerLabel}>Couleur</Text>
-            <View style={styles.colorRow}>
-              {COLOR_OPTIONS.map((color) => (
-                <Pressable
-                  key={color}
-                  onPress={() => setNewProfileColor(color)}
-                  style={[
-                    styles.colorSwatch,
-                    { backgroundColor: color },
-                    newProfileColor === color && styles.colorSwatchActive,
-                  ]}
-                />
-              ))}
-            </View>
-
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowAddProfile(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable
-                onPress={submitAddProfile}
-                style={[styles.modalPrimary, !newProfileName.trim() && { opacity: 0.45 }]}
-                disabled={!newProfileName.trim()}
-              >
-                <Text style={styles.modalPrimaryText}>Créer</Text>
-              </Pressable>
-            </View>
-          </View>
+          ))}
         </View>
-      </Modal>
+
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowAddProfile(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable
+            onPress={submitAddProfile}
+            style={[styles.modalPrimary, !newProfileName.trim() && { opacity: 0.45 }]}
+            disabled={!newProfileName.trim()}
+          >
+            <Text style={styles.modalPrimaryText}>Créer</Text>
+          </Pressable>
+        </View>
+      </SheetModal>
 
       {/* ── Modal: Delete Profile confirm (Feature 3) ────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showDeleteProfile}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDeleteProfile(false)}
+        title="Supprimer le profil ?"
+        onClose={() => setShowDeleteProfile(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Supprimer le profil ?</Text>
-            <Text style={styles.modalDesc}>
-              {profiles.find((p) => p.id === profileToDelete)
-                ? `« ${profiles.find((p) => p.id === profileToDelete)!.name} » sera supprimé. Les articles qui lui sont assignés seront désassignés.`
-                : ""}
-            </Text>
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowDeleteProfile(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable onPress={confirmDeleteProfile} style={[styles.modalPrimary, { backgroundColor: colors.error }]}>
-                <Text style={styles.modalPrimaryText}>Supprimer</Text>
-              </Pressable>
-            </View>
-          </View>
+        <Text style={styles.modalDesc}>
+          {profiles.find((p) => p.id === profileToDelete)
+            ? `« ${profiles.find((p) => p.id === profileToDelete)!.name} » sera supprimé. Les articles qui lui sont assignés seront désassignés.`
+            : ""}
+        </Text>
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowDeleteProfile(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable onPress={confirmDeleteProfile} style={[styles.modalPrimary, { backgroundColor: colors.error }]}>
+            <Text style={styles.modalPrimaryText}>Supprimer</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* ── Modal: Archived Lists (Feature 7) ────────────────────────────── */}
       <SheetModal
@@ -504,40 +491,30 @@ export default function SettingsScreen() {
       </SheetModal>
 
       {/* ── Modal: Seasonal Suggestions (Feature 8) ──────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showSeasonal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowSeasonal(false)}
+        title="🌱 Produits de saison"
+        onClose={() => setShowSeasonal(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: "80%" }]}>
-            <Text style={styles.modalTitle}>🌱 Produits de saison</Text>
-            <Text style={styles.modalDesc}>
-              {new Date().toLocaleString("fr-FR", { month: "long", year: "numeric" })}
-            </Text>
+        <Text style={styles.modalDesc}>
+          {new Date().toLocaleString("fr-FR", { month: "long", year: "numeric" })}
+        </Text>
 
-            {seasonalLoading ? (
-              <View style={styles.seasonalLoader}>
-                <ActivityIndicator color={colors.primary} size="large" />
-                <Text style={styles.seasonalLoaderText}>Gemini analyse la saison…</Text>
-              </View>
-            ) : seasonalAnswer ? (
-              <ScrollView style={styles.seasonalAnswer}>
-                <Text style={styles.seasonalAnswerText}>{seasonalAnswer}</Text>
-              </ScrollView>
-            ) : !aiEnabled ? (
-              <Text style={{ color: colors.warning, fontFamily: FONTS.body }}>
-                ⚠️ Configurez une clé Gemini dans les Paramètres pour utiliser cette fonctionnalité.
-              </Text>
-            ) : null}
-
-            <Pressable onPress={() => setShowSeasonal(false)} style={styles.modalSecondary}>
-              <Text style={styles.modalSecondaryText}>Fermer</Text>
-            </Pressable>
+        {seasonalLoading ? (
+          <View style={styles.seasonalLoader}>
+            <ActivityIndicator color={colors.primary} size="large" />
+            <Text style={styles.seasonalLoaderText}>Gemini analyse la saison…</Text>
           </View>
-        </View>
-      </Modal>
+        ) : seasonalAnswer ? (
+          <ScrollView style={styles.seasonalAnswer}>
+            <Text style={styles.seasonalAnswerText}>{seasonalAnswer}</Text>
+          </ScrollView>
+        ) : !aiEnabled ? (
+          <Text style={{ color: colors.warning, fontFamily: FONTS.body }}>
+            ⚠️ Configurez une clé Gemini dans les Paramètres pour utiliser cette fonctionnalité.
+          </Text>
+        ) : null}
+      </SheetModal>
 
       {/* ── Modal: Backup ─────────────────────────────────────────────────── */}
       <SheetModal
@@ -569,52 +546,46 @@ export default function SettingsScreen() {
       </SheetModal>
 
       {/* ── Modal: Delete All Confirmation ───────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showDeleteAllModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDeleteAllModal(false)}
+        title="⚠️ Supprimer toutes les données ?"
+        onClose={() => setShowDeleteAllModal(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>⚠️ Supprimer toutes les données ?</Text>
-            <Text style={styles.modalDesc}>
-              Cette action est <Text style={{ fontWeight: "900", color: colors.error }}>irréversible</Text>.
-              Toutes vos listes, articles, recettes, repas planifiés et profils seront définitivement supprimés.
-            </Text>
-            <Text style={styles.modalDesc}>
-              Tapez <Text style={{ fontWeight: "900", color: colors.error }}>SUPPRIMER</Text> pour confirmer :
-            </Text>
-            <TextInput
-              value={deleteConfirmText}
-              onChangeText={setDeleteConfirmText}
-              placeholder="SUPPRIMER"
-              style={[styles.modalInput, { borderColor: deleteConfirmText === "SUPPRIMER" ? colors.error : colors.border }]}
-              placeholderTextColor={colors.text3}
-              autoCapitalize="characters"
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => { setShowDeleteAllModal(false); setDeleteConfirmText(""); }}
-                style={styles.modalSecondary}
-              >
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable
-                onPress={doDeleteAll}
-                style={[
-                  styles.modalPrimary,
-                  { backgroundColor: colors.error },
-                  deleteConfirmText !== "SUPPRIMER" && { opacity: 0.45 },
-                ]}
-                disabled={deleteConfirmText !== "SUPPRIMER"}
-              >
-                <Text style={styles.modalPrimaryText}>Tout supprimer</Text>
-              </Pressable>
-            </View>
-          </View>
+        <Text style={styles.modalDesc}>
+          Cette action est <Text style={{ fontWeight: "900", color: colors.error }}>irréversible</Text>.
+          Toutes vos listes, articles, recettes, repas planifiés et profils seront définitivement supprimés.
+        </Text>
+        <Text style={styles.modalDesc}>
+          Tapez <Text style={{ fontWeight: "900", color: colors.error }}>SUPPRIMER</Text> pour confirmer :
+        </Text>
+        <TextInput
+          value={deleteConfirmText}
+          onChangeText={setDeleteConfirmText}
+          placeholder="SUPPRIMER"
+          style={[styles.modalInput, { borderColor: deleteConfirmText === "SUPPRIMER" ? colors.error : colors.border }]}
+          placeholderTextColor={colors.text3}
+          autoCapitalize="characters"
+        />
+        <View style={styles.modalActions}>
+          <Pressable
+            onPress={() => { setShowDeleteAllModal(false); setDeleteConfirmText(""); }}
+            style={styles.modalSecondary}
+          >
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable
+            onPress={doDeleteAll}
+            style={[
+              styles.modalPrimary,
+              { backgroundColor: colors.error },
+              deleteConfirmText !== "SUPPRIMER" && { opacity: 0.45 },
+            ]}
+            disabled={deleteConfirmText !== "SUPPRIMER"}
+          >
+            <Text style={styles.modalPrimaryText}>Tout supprimer</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </SheetModal>
     </View>
   );
 }

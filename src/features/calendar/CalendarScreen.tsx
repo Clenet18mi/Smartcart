@@ -13,6 +13,7 @@ import { Calendar } from "react-native-calendars";
 
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/Card";
+import { SheetModal } from "@/components/SheetModal";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addIngredientToList } from "@/db/repositories/itemsCrud";
 import { createList } from "@/db/repositories/listsCrud";
@@ -340,233 +341,197 @@ export default function CalendarScreen() {
       </ScrollView>
 
       {/* ── Modal: Plan Meal ──────────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showPlanModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowPlanModal(false)}
+        title="Planifier un repas"
+        onClose={() => setShowPlanModal(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Planifier un repas</Text>
-            <Text style={styles.modalDate}>{formatDate(selectedDate)}</Text>
+        <Text style={styles.modalDate}>{formatDate(selectedDate)}</Text>
 
-            <View style={styles.toggleRow}>
-              {(["midi", "soir"] as const).map((type) => (
-                <Pressable
-                  key={type}
-                  onPress={() => setMealType(type)}
-                  style={[styles.toggleChip, mealType === type && styles.toggleChipActive]}
-                >
-                  <Text style={[styles.toggleText, mealType === type && styles.toggleTextActive]}>
-                    {type === "midi" ? "🍱 Midi" : "🌙 Soir"}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
+        <View style={styles.toggleRow}>
+          {(["midi", "soir"] as const).map((type) => (
             <Pressable
-              onPress={() => setShowRecipePicker(true)}
-              style={styles.recipePickerBtn}
+              key={type}
+              onPress={() => setMealType(type)}
+              style={[styles.toggleChip, mealType === type && styles.toggleChipActive]}
             >
-              <Text style={selectedRecipeName ? styles.recipePickerSelected : styles.recipePickerPlaceholder}>
-                {selectedRecipeName ?? "Choisir une recette (optionnel)"}
+              <Text style={[styles.toggleChipText, mealType === type && styles.toggleChipTextActive]}>
+                {type === "midi" ? "🍱 Midi" : "🌙 Soir"}
               </Text>
-              <Text style={styles.recipePickerArrow}>›</Text>
             </Pressable>
-
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder="Note (optionnel)"
-              style={styles.modalInput}
-              placeholderTextColor={colors.text3}
-            />
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowPlanModal(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Annuler</Text>
-              </Pressable>
-              <Pressable onPress={savePlan} style={styles.modalPrimary}>
-                <Text style={styles.modalPrimaryText}>Enregistrer</Text>
-              </Pressable>
-            </View>
-          </View>
+          ))}
         </View>
-      </Modal>
+
+        <Pressable
+          onPress={() => setShowRecipePicker(true)}
+          style={styles.recipePickerBtn}
+        >
+          <Text style={selectedRecipeName ? styles.recipePickerSelected : styles.recipePickerPlaceholder}>
+            {selectedRecipeName ?? "Choisir une recette (optionnel)"}
+          </Text>
+          <Text style={styles.recipePickerArrow}>›</Text>
+        </Pressable>
+
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="Note (optionnel)"
+          style={styles.modalInput}
+          placeholderTextColor={colors.text3}
+        />
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowPlanModal(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Annuler</Text>
+          </Pressable>
+          <Pressable onPress={savePlan} style={styles.modalPrimary}>
+            <Text style={styles.modalPrimaryText}>Enregistrer</Text>
+          </Pressable>
+        </View>
+      </SheetModal>
 
       {/* ── Modal: Recipe Picker ──────────────────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showRecipePicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowRecipePicker(false)}
+        title="Choisir une recette"
+        onClose={() => setShowRecipePicker(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: "70%" }]}>
-            <Text style={styles.modalTitle}>Choisir une recette</Text>
-            <ScrollView style={{ maxHeight: 350 }}>
-              <Pressable
-                onPress={() => { setSelectedRecipeId(null); setShowRecipePicker(false); }}
-                style={styles.pickerItem}
-              >
-                <Text style={[styles.pickerItemText, { color: colors.text2 }]}>— Aucune recette —</Text>
-              </Pressable>
-              {recipes.map((recipe) => (
-                <Pressable
-                  key={recipe.id}
-                  onPress={() => { setSelectedRecipeId(recipe.id); setShowRecipePicker(false); }}
-                  style={[styles.pickerItem, selectedRecipeId === recipe.id && styles.pickerItemActive]}
-                >
-                  <Text style={[styles.pickerItemText, selectedRecipeId === recipe.id && { color: colors.primary }]}>
-                    {recipe.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Pressable onPress={() => setShowRecipePicker(false)} style={styles.modalSecondary}>
-              <Text style={styles.modalSecondaryText}>Fermer</Text>
+        <ScrollView style={{ maxHeight: 350 }}>
+          <Pressable
+            onPress={() => { setSelectedRecipeId(null); setShowRecipePicker(false); }}
+            style={styles.pickerItem}
+          >
+            <Text style={[styles.pickerItemText, { color: colors.text2 }]}>— Aucune recette —</Text>
+          </Pressable>
+          {recipes.map((recipe) => (
+            <Pressable
+              key={recipe.id}
+              onPress={() => { setSelectedRecipeId(recipe.id); setShowRecipePicker(false); }}
+              style={[styles.pickerItem, selectedRecipeId === recipe.id && styles.pickerItemActive]}
+            >
+              <Text style={[styles.pickerItemText, selectedRecipeId === recipe.id && { color: colors.primary }]}>
+                {recipe.name}
+              </Text>
             </Pressable>
-          </View>
-        </View>
-      </Modal>
+          ))}
+        </ScrollView>
+        <Pressable onPress={() => setShowRecipePicker(false)} style={styles.modalSecondary}>
+          <Text style={styles.modalSecondaryText}>Fermer</Text>
+        </Pressable>
+      </SheetModal>
 
       {/* ── Modal: Week Ingredients Summary (Feature 6: merged) ───────────── */}
-      <Modal
+      <SheetModal
         visible={showWeekModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowWeekModal(false)}
+        title="Ingrédients de la semaine"
+        onClose={() => setShowWeekModal(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: "75%" }]}>
-            <Text style={styles.modalTitle}>Ingrédients de la semaine</Text>
-            {weekIngredients.length > 0 && (
-              <Text style={styles.mergeNote}>
-                {weekIngredients.length} article{weekIngredients.length > 1 ? "s" : ""} (doublons fusionnés)
-              </Text>
-            )}
-            {weekIngredients.length === 0 ? (
-              <Text style={{ color: colors.text2, marginBottom: 12 }}>
-                Aucun ingrédient trouvé pour cette semaine.
-              </Text>
-            ) : (
-              <ScrollView style={{ maxHeight: 300, marginBottom: 12 }}>
-                {weekIngredients.map((ingredient, index) => (
-                  <View key={index} style={styles.ingredientRow}>
-                    <Text style={styles.ingredientDot}>•</Text>
-                    <Text style={styles.ingredientText}>
-                      {ingredient.name}
-                      {ingredient.quantity
-                        ? ` — ${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ""}`
-                        : ""}
-                    </Text>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setShowWeekModal(false)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Fermer</Text>
-              </Pressable>
-              <Pressable
-                onPress={createWeekList}
-                style={[styles.modalPrimary, weekIngredients.length === 0 && { opacity: 0.45 }]}
-                disabled={weekIngredients.length === 0}
-              >
-                <Text style={styles.modalPrimaryText}>Créer la liste</Text>
-              </Pressable>
-            </View>
-          </View>
+        {weekIngredients.length > 0 && (
+          <Text style={styles.mergeNote}>
+            {weekIngredients.length} article{weekIngredients.length > 1 ? "s" : ""} (doublons fusionnés)
+          </Text>
+        )}
+        {weekIngredients.length === 0 ? (
+          <Text style={{ color: colors.text2, marginBottom: 12 }}>
+            Aucun ingrédient trouvé pour cette semaine.
+          </Text>
+        ) : (
+          <ScrollView style={{ maxHeight: 300, marginBottom: 12 }}>
+            {weekIngredients.map((ingredient, index) => (
+              <View key={index} style={styles.ingredientRow}>
+                <Text style={styles.ingredientDot}>•</Text>
+                <Text style={styles.ingredientText}>
+                  {ingredient.name}
+                  {ingredient.quantity
+                    ? ` — ${ingredient.quantity}${ingredient.unit ? ` ${ingredient.unit}` : ""}`
+                    : ""}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        )}
+        <View style={styles.modalActions}>
+          <Pressable onPress={() => setShowWeekModal(false)} style={styles.modalSecondary}>
+            <Text style={styles.modalSecondaryText}>Fermer</Text>
+          </Pressable>
+          <Pressable
+            onPress={createWeekList}
+            style={[styles.modalPrimary, weekIngredients.length === 0 && { opacity: 0.45 }]}
+            disabled={weekIngredients.length === 0}
+          >
+            <Text style={styles.modalPrimaryText}>Créer la liste</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </SheetModal>
 
       {/* ── Modal: Culinary Assistant (Feature 5) ────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showAssistant}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAssistant(false)}
+        title="🤖 Assistant culinaire"
+        onClose={() => { setShowAssistant(false); setAssistantAnswer(""); }}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: "85%" }]}>
-            <Text style={styles.modalTitle}>🤖 Assistant culinaire</Text>
-            <Text style={styles.assistantHint}>
-              Listez les ingrédients disponibles et Gemini vous propose des recettes.
-            </Text>
+        <Text style={styles.assistantHint}>
+          Listez les ingrédients disponibles et Gemini vous propose des recettes.
+        </Text>
 
-            <TextInput
-              value={assistantIngredients}
-              onChangeText={setAssistantIngredients}
-              placeholder="Ex : tomates, pâtes, fromage, basilic…"
-              placeholderTextColor={colors.text3}
-              style={[styles.modalInput, styles.modalTextArea]}
-              multiline
-              editable={!assistantLoading}
-            />
+        <TextInput
+          value={assistantIngredients}
+          onChangeText={setAssistantIngredients}
+          placeholder="Ex : tomates, pâtes, fromage, basilic…"
+          placeholderTextColor={colors.text3}
+          style={[styles.modalInput, styles.modalTextArea]}
+          multiline
+          editable={!assistantLoading}
+        />
 
-            <Pressable
-              onPress={askAssistant}
-              style={[styles.modalPrimary, (!assistantIngredients.trim() || assistantLoading) && { opacity: 0.5 }]}
-              disabled={!assistantIngredients.trim() || assistantLoading}
-            >
-              {assistantLoading ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text style={styles.modalPrimaryText}>✨ Suggérer des recettes</Text>
-              )}
-            </Pressable>
+        <Pressable
+          onPress={askAssistant}
+          style={[styles.modalPrimary, (!assistantIngredients.trim() || assistantLoading) && { opacity: 0.5 }]}
+          disabled={!assistantIngredients.trim() || assistantLoading}
+        >
+          {assistantLoading ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Text style={styles.modalPrimaryText}>✨ Suggérer des recettes</Text>
+          )}
+        </Pressable>
 
-            {assistantAnswer ? (
-              <ScrollView style={styles.assistantAnswer} showsVerticalScrollIndicator={false}>
-                <Text style={styles.assistantAnswerText}>{assistantAnswer}</Text>
-              </ScrollView>
-            ) : null}
+        {assistantAnswer ? (
+          <ScrollView style={styles.assistantAnswer} showsVerticalScrollIndicator={false}>
+            <Text style={styles.assistantAnswerText}>{assistantAnswer}</Text>
+          </ScrollView>
+        ) : null}
+      </SheetModal>
 
-            <Pressable onPress={() => { setShowAssistant(false); setAssistantAnswer(""); }} style={styles.modalSecondary}>
-              <Text style={styles.modalSecondaryText}>Fermer</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
       {/* ── Modal: Note → Liste (Feature #4) ────────────────────────────── */}
-      <Modal
+      <SheetModal
         visible={showNoteToList}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowNoteToList(false)}
+        title="Ajouter à une liste"
+        onClose={() => setShowNoteToList(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: "70%" }]}>
-            <Text style={styles.modalTitle}>Ajouter à une liste</Text>
-            <Text style={{ color: colors.text2, fontFamily: FONTS.body, fontSize: 13 }}>
-              Note : <Text style={{ color: colors.text, fontWeight: "700" }}>{noteToListText}</Text>
-            </Text>
-            {availableLists.length === 0 ? (
-              <Text style={{ color: colors.text2, fontFamily: FONTS.body }}>Aucune liste disponible.</Text>
-            ) : (
-              <ScrollView style={{ maxHeight: 250 }}>
-                {availableLists.map((list) => (
-                  <Pressable
-                    key={list.id}
-                    onPress={() => void addNoteToList(list.id)}
-                    style={styles.pickerItem}
-                    accessibilityLabel={`Ajouter à la liste ${list.name}`}
-                    accessibilityRole="button"
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: list.color }} />
-                      <Text style={styles.pickerItemText}>{list.name}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-            <Pressable onPress={() => setShowNoteToList(false)} style={styles.modalSecondary}>
-              <Text style={styles.modalSecondaryText}>Annuler</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+        <Text style={{ color: colors.text2, fontFamily: FONTS.body, fontSize: 13, marginBottom: 8 }}>
+          Note : <Text style={{ color: colors.text, fontWeight: "700" }}>{noteToListText}</Text>
+        </Text>
+        {availableLists.length === 0 ? (
+          <Text style={{ color: colors.text2, fontFamily: FONTS.body }}>Aucune liste disponible.</Text>
+        ) : (
+          <ScrollView style={{ maxHeight: 250 }}>
+            {availableLists.map((list) => (
+              <Pressable
+                key={list.id}
+                onPress={() => void addNoteToList(list.id)}
+                style={styles.pickerItem}
+                accessibilityLabel={`Ajouter à la liste ${list.name}`}
+                accessibilityRole="button"
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: list.color }} />
+                  <Text style={styles.pickerItemText}>{list.name}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+      </SheetModal>
     </View>
   );
 }
@@ -664,8 +629,8 @@ function makeStyles(
       alignItems: "center",
     },
     toggleChipActive: { backgroundColor: colors.primary },
-    toggleText: { color: colors.text, fontWeight: "800", fontFamily: FONTS.displaySemi },
-    toggleTextActive: { color: "#fff" },
+    toggleChipText: { color: colors.text, fontWeight: "800", fontFamily: FONTS.displaySemi },
+    toggleChipTextActive: { color: "#fff" },
     recipePickerBtn: {
       minHeight: 48,
       borderRadius: radius.md,

@@ -95,9 +95,9 @@ L’application fonctionne hors ligne pour toutes les opérations courantes (con
 - **Fichiers images** : stockées dans le système de fichiers local de l’app (références dans SQLite).
 - **Moteur de recherche** : SQLite FTS5 pour la recherche full-text dans les recettes.
 - **Gestion d’état** : Zustand + React Query (mais React Query sert surtout pour la mise en cache des appels IA ; aucune requête réseau pour les données métier).
-- **Reconnaissance vocale** : `expo-speech-recognition`.
-- **Scan code-barres** : `expo-camera` + librairie de décodage locale (Zxing ou autre) – pas d’envoi au cloud.
-- **OCR (optionnel)** : via `expo-camera` + Tesseract.js (local) ou appel à Google ML Kit en local.
+- **Reconnaissance vocale** : (Fonctionnalité retirée)
+- **Scan code-barres** : (Fonctionnalité retirée)
+- **OCR (optionnel)** : (Fonctionnalité retirée)
 
 ### 3.2 Gestion de l’Intelligence Artificielle
 
@@ -167,7 +167,8 @@ L’application fonctionne hors ligne pour toutes les opérations courantes (con
 | **Phase 3 – Livre de recettes** | 3 semaines | Ajout manuel/URL, structuration des ingrédients, recherche, lien vers listes. |
 | **Phase 4 – Calendrier et planification** | 3 semaines | Vue calendrier, planification de repas, génération de liste depuis le planning. |
 | **Phase 5 – Sauvegarde, export, profils** | 2 semaines | Gestion multi-profils, export/import de données, chiffrement optionnel. |
-| **Phase 6 – Polish et tests** | 2 semaines | Reconnaissance vocale, scan code-barres, UI/UX, tests utilisateurs. |
+| Phase 6 – Polish et tests | 2 semaines | UI/UX, tests utilisateurs. |
+
 
 ---
 

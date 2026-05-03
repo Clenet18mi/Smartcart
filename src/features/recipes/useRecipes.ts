@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getRecipes } from "@/db/repositories/recipesRepository";
+import { getRecipes, searchRecipes } from "@/db/repositories/recipesRepository";
 
-export function useRecipes() {
+export function useRecipes(query?: string) {
   const [recipes, setRecipes] = useState<Awaited<ReturnType<typeof getRecipes>>>([]);
 
   const refresh = useCallback(async () => {
-    setRecipes(await getRecipes());
-  }, []);
+    if (query && query.trim()) {
+      setRecipes(await searchRecipes(query));
+    } else {
+      setRecipes(await getRecipes());
+    }
+  }, [query]);
 
   useEffect(() => {
     void refresh();

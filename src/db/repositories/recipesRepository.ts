@@ -21,3 +21,11 @@ export async function getRecipeById(recipeId: string) {
   const rows = await db.getAllAsync<RecipeRecord>("SELECT * FROM recipes WHERE id = ? LIMIT 1", [recipeId]);
   return rows[0] ?? null;
 }
+
+export async function searchRecipes(query: string) {
+  const db = await getDb();
+  return db.getAllAsync<RecipeRecord>(
+    `SELECT r.* FROM recipes AS r JOIN recipes_fts AS fts ON r.id = fts.id WHERE fts.name MATCH ? OR fts.instructions MATCH ? ORDER BY r.updated_at DESC`,
+    [`*${query}*`, `*${query}*`]
+  );
+}

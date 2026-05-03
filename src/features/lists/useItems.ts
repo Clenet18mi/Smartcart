@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { createItem, getOrCreateItemByName, toggleItemChecked } from "@/db/repositories/itemsCrud";
+import { createItem, getOrCreateItemByName } from "@/db/repositories/itemsCrud";
+import { toggleItemChecked } from "@/db/repositories/listsCrud";
 import { getItemsByList, type ItemRecord } from "@/db/repositories/itemsRepository";
 
 export function useItems(listId?: string) {

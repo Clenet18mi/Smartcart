@@ -32,7 +32,6 @@ export async function deleteItem(id: string) {
   await db.runAsync("DELETE FROM items WHERE id = ?", [id]);
 }
 
-
 export async function updateItem(
   id: string,
   input: { name?: string; quantity?: string | null; unit?: string | null; categoryId?: string | null; profileId?: string | null },
@@ -49,11 +48,6 @@ export async function updateItem(
   fields.push("updated_at = ?");
   values.push(new Date().toISOString());
   await db.runAsync(`UPDATE items SET ${fields.join(", ")} WHERE id = ?`, [...values, id]);
-}
-
-export async function deleteItem(id: string) {
-  const db = await getDb();
-  await db.runAsync("DELETE FROM items WHERE id = ?", [id]);
 }
 
 export async function clearCheckedItems(listId: string) {
